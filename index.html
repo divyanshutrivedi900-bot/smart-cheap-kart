@@ -134,6 +134,7 @@ async function loadSupabaseProducts(){
       price:Number(p.price),
       old:Number(p.price),
       emoji:"🛍️",
+      image_url:p.image_url||"",
       desc:p.description||"Smart choice"
     })));
 
