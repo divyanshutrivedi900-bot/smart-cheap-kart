@@ -63,5 +63,46 @@ window.open("https://wa.me/918423481461?text="+encodeURIComponent(msg),"_blank")
 alert("WhatsApp khul raha hai. Order bhejne ke liye WhatsApp mein Send dabayein.");
 }
   renderCats();renderProducts();updateCart();renderAdmin();
+async function loadSupabaseProducts(){
+  const url="https://lxuvisuylgtxnhplwjgc.supabase.co/rest/v1/products?select=name,description,price,category,stock,is_active&is_active=eq.true";
 
+  const key="sb_publishable_vpwfZ5c1-yXoQ0jMZVvxcA_2dbZjF0m";
+
+  try{
+    const response=await fetch(url,{
+      headers:{
+        apikey:key,
+        Authorization:"Bearer "+key
+      }
+    });
+
+    if(!response.ok){
+      throw new Error("Supabase error: "+response.status);
+    }
+
+    const data=await response.json();
+
+    products.splice(0,products.length,...data.map((p,i)=>({
+      id:i+1,
+      name:p.name,
+      cat:p.category,
+      price:Number(p.price),
+      old:Number(p.price),
+      emoji:"🛍️",
+      desc:p.description||"Smart choice"
+    })));
+
+    renderCats();
+    renderProducts();
+    updateCart();
+    renderAdmin();
+
+    console.log("Supabase products loaded:",data.length);
+  }catch(error){
+    console.error(error);
+    alert("Products load nahi hue. Supabase RLS policy check karein.");
+  }
+}
+
+loadSupabaseProducts();
 </script></body></html>
