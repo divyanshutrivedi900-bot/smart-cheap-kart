@@ -32,6 +32,35 @@ function addProduct(){let name=document.getElementById("pname").value.trim(),pri
 function deleteProduct(id){if(confirm("Delete this product?")){products=products.filter(p=>p.id!==id);delete cart[id];save();renderProducts();renderAdmin();updateCart()}}
 function editPrice(id){let p=products.find(x=>x.id===id),v=prompt("New price in ₹",p.price);if(v!==null&&Number(v)>0){p.price=Number(v);save();renderProducts();renderAdmin()}}
 function renderAdmin(){document.getElementById("statProducts").textContent=products.length;document.getElementById("statOrders").textContent=orders.length;document.getElementById("adminProducts").innerHTML=products.map(p=>`<div class="adminItem"><span>${p.emoji} <b>${esc(p.name)}</b><br><span class="muted small">${p.cat} · ₹${p.price}</span></span><span><button class="btn light small" onclick="editPrice(${p.id})">Edit price</button> <button class="danger" onclick="deleteProduct(${p.id})">Delete</button></span></div>`).join("");document.getElementById("adminOrders").innerHTML=orders.length?orders.slice().reverse().map(o=>`<div class="adminItem"><span><b>${esc(o.name)}</b><br><span class="muted small">${esc(o.phone)} · ${o.items} item(s)</span></span><b>₹${o.total}</b></div>`).join(""):"No orders yet."}
-function checkout(){let es=Object.entries(cart);if(!es.length){alert("Cart is empty.");return}let name=prompt("Customer name:");if(!name)return;let phone=prompt("Mobile number:");if(!phone)return;let total=es.reduce((s,[id,n])=>s+(products.find(p=>p.id==id)?.price||0)*n,0);orders.push({name,phone,items:es.reduce((s,[id,n])=>s+n,0),total,date:new Date().toISOString()});localStorage.setItem("sck_orders",JSON.stringify(orders));cart={};updateCart();renderAdmin();alert("Demo order saved on this device. Real order placement is not active yet.")}
-renderCats();renderProducts();updateCart();renderAdmin();
+
+function checkout(){
+let es=Object.entries(cart);
+if(!es.length){alert("Cart is empty.");return}
+let name=prompt("Customer name:");
+if(!name||!name.trim())return;
+let phone=prompt("Customer mobile number:");
+if(!phone||!phone.trim())return;
+let address=prompt("Full delivery address with PIN code:");
+if(!address||!address.trim())return;
+let total=es.reduce((s,[id,n])=>s+(products.find(p=>p.id==id)?.price||0)*n,0);
+let lines=es.map(([id,n])=>{
+let p=products.find(x=>x.id==id);
+return p?`${p.name} x ${n} = ₹${p.price*n}`:"";
+}).filter(Boolean);
+let msg=`NEW ORDER - SMART CHEAP KART
+
+Name: ${name.trim()}
+Customer mobile: ${phone.trim()}
+Delivery address: ${address.trim()}
+
+Products:
+${lines.join("\n")}
+
+Total: ₹${total}
+Payment: Cash on Delivery`;
+window.open("https://wa.me/918423481461?text="+encodeURIComponent(msg),"_blank");
+alert("WhatsApp khul raha hai. Order bhejne ke liye WhatsApp mein Send dabayein.");
+}
+  renderCats();renderProducts();updateCart();renderAdmin();
+
 </script></body></html>
