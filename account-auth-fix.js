@@ -63,6 +63,34 @@
     });
     $("sckLoadDetails").addEventListener("click", loadLastDeliveryDetails);
   }
+
+  function installProfileStyles() {
+    if ($("sckProfileStyles")) return;
+    const style = document.createElement("style");
+    style.id = "sckProfileStyles";
+    style.textContent = `
+      .sck-profile-card{margin:14px 0;padding:14px;background:#fff;border:1px solid #e7e9f0;border-radius:16px;box-shadow:0 5px 18px #151a3508}
+      .sck-profile-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:13px;border-radius:13px;background:linear-gradient(110deg,#f1f4ff,#fff3e4)}
+      .sck-profile-head>div{display:grid;gap:4px;min-width:0}
+      .sck-profile-head small{font-size:9px;font-weight:850;letter-spacing:1px;color:#72798b}
+      .sck-profile-head b{font-size:20px;color:#20243a;overflow-wrap:anywhere}
+      .sck-profile-head span:not(.sck-profile-avatar){font-size:12px;color:#666e80;overflow-wrap:anywhere}
+      .sck-profile-avatar{width:47px;height:47px;flex:0 0 47px;display:grid;place-items:center;border-radius:50%;background:#fff;font-size:24px}
+      .sck-profile-actions{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin:12px 0}
+      .sck-profile-actions button{padding:13px 8px;border:1px solid #e2e5ed;border-radius:12px;background:#fff;color:#30364a;font-weight:750;font-size:13px}
+      .sck-profile-actions i{display:inline-grid;place-items:center;min-width:19px;height:19px;padding:0 4px;margin-left:5px;border-radius:20px;background:#fff0d7;color:#805612;font-size:10px;font-style:normal}
+      .sck-saved-details{padding:12px;border:1px solid #e9eaf0;border-radius:12px;background:#fafbff}
+      .sck-saved-title{display:flex;align-items:center;justify-content:space-between;gap:8px}
+      .sck-saved-title b{font-size:13px}
+      .sck-saved-title button{border:0;background:#eeeaff;color:#5143c2;padding:7px 10px;border-radius:8px;font-size:11px;font-weight:750}
+      .sck-saved-message{font-size:12px;line-height:1.6;color:#646c7e;margin-top:9px;overflow-wrap:anywhere}
+      .sck-saved-message small{display:block;margin-top:5px;color:#8a91a0}
+      #accountPanel #authStatus{line-height:1.5;overflow-wrap:anywhere}
+      @media(max-width:430px){.sck-profile-card{padding:10px}.sck-profile-head b{font-size:18px}.sck-profile-actions button{font-size:12px;padding:11px 5px}.sck-saved-title b{font-size:12px}}
+    `;
+    document.head.appendChild(style);
+  }
+
   function updateAccountCard() {
     const session = readSession();
     if ($("sckProfileGreeting")) {
@@ -134,7 +162,7 @@
         try { return await prior(path, body, method, token); }
         catch (error) {
           const message = String(error?.message || error);
-          const isSessionExpired = /login session expire ho gaya|session refresh response invalid|invalid refresh token|refresh token.*(expired|invalid|not found)/i.test(message);
+          const isSessionExpired = /login session expire ho gaya|session refresh response invalid|invalid refresh token|refresh token.*(expired|invalid|not found)|\\b401\\b|unauthorized|jwt expired|invalid claim/i.test(message);
           const authPasswordAttempt = String(path || "").includes("/auth/v1/token?grant_type=password");
           if (isSessionExpired && !authPasswordAttempt) clearBrokenSession(message);
           throw error;
