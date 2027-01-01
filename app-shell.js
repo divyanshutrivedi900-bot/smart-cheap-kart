@@ -68,6 +68,10 @@
       if (accountButton) accountButton.textContent = "Login / Account";
       updateAccountSummary(null, false);
       updateBottomAccount(null);
+      if (document.body.classList.contains("sck-route-admin")) {
+        if (adminPanel) adminPanel.style.display = "none";
+        window.sckNavigate?.("account");
+      }
       document.dispatchEvent(new CustomEvent("sck:role-updated", {detail:{isAdmin:false}}));
       return;
     }
@@ -93,6 +97,10 @@
       updateAccountSummary(null, false, "Login verify nahi ho paaya. Dobara login karein.");
       if (accountButton) accountButton.textContent = "Login / Account";
       updateBottomAccount(null);
+      if (document.body.classList.contains("sck-route-admin")) {
+        if (adminPanel) adminPanel.style.display = "none";
+        window.sckNavigate?.("account");
+      }
       return;
     }
 
@@ -111,6 +119,10 @@
     if (adminButton) { adminButton.style.display = isAdmin ? "" : "none"; adminButton.setAttribute("aria-hidden", isAdmin ? "false" : "true"); }
     updateAccountSummary(session, isAdmin);
     updateBottomAccount(session);
+    if (!isAdmin && document.body.classList.contains("sck-route-admin")) {
+      if (adminPanel) adminPanel.style.display = "none";
+      window.sckNavigate?.("account");
+    }
   }
 
   function updateAccountSummary(session, admin, message) {
