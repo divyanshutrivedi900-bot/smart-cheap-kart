@@ -3,47 +3,133 @@
   const BASE = "https://lxuvisuylgtxnhplwjgc.supabase.co";
   const KEY = "sb_publishable_vpwfZ5c1-yXoQ0jMZVvxcA_2dbZjF0m";
   const $ = (id) => document.getElementById(id);
-  const session = () => { try { return JSON.parse(localStorage.getItem("sck_auth_session") || "null"); } catch (_) { return null; } };
+  const allowed = {
+    "image/jpeg": "jpg",
+    "image/png": "png",
+    "image/webp": "webp",
+    "image/avif": "avif"
+  };
+  const session = () => {
+    try { return JSON.parse(localStorage.getItem("sck_auth_session") || "null"); }
+    catch (_) { return null; }
+  };
+  const headers = (s) => ({
+    apikey: KEY,
+    Authorization: "Bearer " + s.access_token
+  });
+  async function message(response) {
+    const raw = await response.text();
+    let data = {};
+    try { data = raw ? JSON.parse(raw) : {}; } catch (_) { data = { message: raw }; }
+    return data.message || data.error_description || data.error || data.hint ||
+      ("Request failed (" + response.status + ")");
+  }
+  function storagePath(productId, file) {
+    const id = window.crypto?.randomUUID?.() ||
+      (Date.now() + "-" + Math.random().toString(36).slice(2));
+    const folder = productId ? "products/" + productId : "products/new";
+    return folder + "/" + id + "." + allowed[file.type];
+  }
+  async function uploadProductImage(file, productId) {
+    if (!file) throw new Error("Pehle image file select karein.");
+    if (!Object.prototype.hasOwnProperty.call(allowed, file.type)) {
+      throw new Error("Only JPG, PNG, WebP or AVIF images are allowed.");
+    }
+    if (file.size <= 0 || file.size > 5 * 1024 * 1024) {
+      throw new Error("Image 5 MB se chhoti aur empty nahi honi chahiye.");
+    }
+    const s = session();
+    if (!s?.access_token || !s?.user?.id) throw new Error("Admin account se login karein.");
+
+    const check = await fetch(
+      BASE + "/rest/v1/admin_users?select=user_id&user_id=eq." + encodeURIComponent(s.user.id),
+      { headers: headers(s) }
+    );
+    if (!check.ok) throw new Error("Admin permission check failed: " + await message(check));
+    const admins = await check.json();
+    if (!Array.isArray(admins) || !admins.length) {
+      throw new Error("Only an authorized Admin can upload product photos.");
+    }
+
+    const path = storagePath(productId, file);
+    const encodedPath = path.split("/").map(encodeURIComponent).join("/");
+    const endpoint = BASE + "/storage/v1/object/product-images/" + encodedPath;
+    const uploaded = await fetch(endpoint, {
+      method: "POST",
+      headers: {
+        ...headers(s),
+        "Content-Type": file.type,
+        "x-upsert": "false"
+      },
+      body: file
+    });
+    if (!uploaded.ok) throw new Error("Storage upload failed: " + await message(uploaded));
+
+    const publicUrl = BASE + "/storage/v1/object/public/product-images/" + path;
+    if (productId) {
+      const saved = await fetch(
+        BASE + "/rest/v1/products?id=eq." + encodeURIComponent(productId),
+        {
+          method: "PATCH",
+          headers: {
+            ...headers(s),
+            "Content-Type": "application/json",
+            Prefer: "return=minimal"
+          },
+          body: JSON.stringify({ image_url: publicUrl })
+        }
+      );
+      if (!saved.ok) {
+        const reason = await message(saved);
+        // Roll back the newly uploaded object if the product row cannot be updated.
+        await fetch(endpoint, { method: "DELETE", headers: headers(s) }).catch(() => {});
+        throw new Error("Photo uploaded, but product record could not be updated: " + reason);
+      }
+    }
+    return publicUrl;
+  }
+  // Shared, admin-verified upload helper for both new and existing products.
+  window.sckUploadProductImage = uploadProductImage;
+
   function mount() {
     const url = $("pimage");
     if (!url || $("sckImageUpload")) return;
     const wrap = document.createElement("div");
     wrap.id = "sckImageUpload";
     wrap.style.cssText = "display:grid;gap:7px;margin-top:8px";
-    wrap.innerHTML = '<input id="sckImageFile" type="file" accept="image/jpeg,image/png,image/webp,image/avif"><button id="sckImageUploadButton" class="btn light" type="button">Upload product image</button><small id="sckImageUploadStatus" class="muted" aria-live="polite">JPG, PNG, WebP or AVIF · maximum 5 MB. Admin login required.</small>';
+    wrap.innerHTML =
+      '<input id="sckImageFile" type="file" accept="image/jpeg,image/png,image/webp,image/avif" aria-label="Choose a product photo">' +
+      '<button id="sckImageUploadButton" class="btn light" type="button">Upload product image</button>' +
+      '<small id="sckImageUploadStatus" class="muted" aria-live="polite">JPG, PNG, WebP or AVIF · maximum 5 MB. Admin login required.</small>' +
+      '<img id="sckImageUploadPreview" alt="Selected product photo preview" hidden style="max-width:110px;max-height:90px;object-fit:contain;border:1px solid #e5e7ef;border-radius:9px">';
     url.insertAdjacentElement("afterend", wrap);
-    $("sckImageUploadButton").addEventListener("click", upload);
+    $("sckImageFile").addEventListener("change", () => {
+      const file = $("sckImageFile").files?.[0];
+      const preview = $("sckImageUploadPreview");
+      if (!file) { preview.hidden = true; return; }
+      preview.src = URL.createObjectURL(file);
+      preview.hidden = false;
+    });
+    $("sckImageUploadButton").addEventListener("click", async () => {
+      const file = $("sckImageFile").files?.[0];
+      const button = $("sckImageUploadButton");
+      const status = $("sckImageUploadStatus");
+      button.disabled = true;
+      status.textContent = "Admin permission verify aur image upload ho raha hai…";
+      try {
+        const publicUrl = await uploadProductImage(file, null);
+        url.value = publicUrl;
+        status.textContent = "Image upload ho gayi. Ab Add product dabayein; photo naye product ke saath save hogi.";
+      } catch (error) {
+        status.textContent = "Upload failed: " + (error.message || "Unknown error");
+      } finally {
+        button.disabled = false;
+      }
+    });
   }
-  async function upload() {
-    const file = $("sckImageFile").files?.[0], button = $("sckImageUploadButton"), status = $("sckImageUploadStatus");
-    if (!file) { status.textContent = "Pehle image file select karein."; return; }
-    const allowed = ["image/jpeg", "image/png", "image/webp", "image/avif"];
-    if (!allowed.includes(file.type)) { status.textContent = "Only JPG, PNG, WebP or AVIF images are allowed."; return; }
-    if (file.size > 5 * 1024 * 1024) { status.textContent = "Image 5 MB se chhoti honi chahiye."; return; }
-    const s = session();
-    if (!s?.access_token || !s?.user?.id) { status.textContent = "Admin account se login karein."; return; }
-    button.disabled = true; status.textContent = "Admin permission verify ho rahi hai…";
-    try {
-      const check = await fetch(BASE + "/rest/v1/admin_users?select=user_id&user_id=eq." + encodeURIComponent(s.user.id), {
-        headers: { apikey: KEY, Authorization: "Bearer " + s.access_token }
-      });
-      if (!check.ok || !(await check.json()).length) throw new Error("Only authorized admins can upload product images.");
-      const ext = ({ "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "image/avif": "avif" })[file.type];
-      const id = (window.crypto?.randomUUID?.() || (Date.now() + "-" + Math.random().toString(36).slice(2)));
-      const path = "products/" + id + "." + ext;
-      status.textContent = "Secure storage par upload ho raha hai…";
-      const response = await fetch(BASE + "/storage/v1/object/product-images/" + path.split("/").map(encodeURIComponent).join("/"), {
-        method: "POST",
-        headers: { apikey: KEY, Authorization: "Bearer " + s.access_token, "Content-Type": file.type, "x-upsert": "false" },
-        body: file
-      });
-      const data = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(data.message || data.error || "Upload failed (" + response.status + ")");
-      $("pimage").value = BASE + "/storage/v1/object/public/product-images/" + path;
-      status.textContent = "Image upload successful. URL product form mein add ho gaya; ab Add product dabayein.";
-    } catch (error) { status.textContent = "Upload failed: " + error.message; }
-    finally { button.disabled = false; }
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", () => setTimeout(mount, 500));
+  } else {
+    setTimeout(mount, 500);
   }
-  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", () => setTimeout(mount, 500));
-  else setTimeout(mount, 500);
 })();

@@ -82,9 +82,19 @@ async function inspectPage(page, name) {
         sortSelect: $$("#sckSortSelectV2").length
       },
       navigation: {
-        main: $$("#sckMainBottomBar").length,
-        legacyMarket: $$("#sckMarketBottomBar").length,
-        oldApp: $$("#sckBottomBar").length
+        main: $("#sckMainBottomBar").length,
+        legacyMarket: $("#sckMarketBottomBar").length,
+        oldApp: $("#sckBottomBar").length
+      },
+      adminImageTools: {
+        adminPanelPresent: $("#adminPanel") !== null,
+        productImageUrlInputPresent: $("#pimage") !== null,
+        newProductUploadButton: $("#sckImageUploadButton").length,
+        productRows: $("#adminProducts .adminItem").length,
+        replacePhotoButtons: $("#adminProducts [data-edit-image]").length,
+        photoStatusRows: $("#adminProducts [data-photo-status]").length,
+        legacyImagePromptButtons: $('#adminProducts button[onclick*="editImageUrl"]').length,
+        demoOrderLabels: $("body *").filter(el => el.children.length === 0 && /Demo orders|Recent demo orders/i.test(el.textContent || "")).length
       },
       fakeBrandPlaceholder: cards.some(card =>
         [...card.querySelectorAll("small")].some(el => /SMART CHEAP KART/i.test(el.textContent))
@@ -116,6 +126,17 @@ async function inspectPage(page, name) {
          report.navigation.legacyMarket === 0 &&
          report.navigation.oldApp === 0,
     name + ": duplicate bottom navigation detected");
+  assert(report.adminImageTools.adminPanelPresent &&
+         report.adminImageTools.productImageUrlInputPresent &&
+         report.adminImageTools.newProductUploadButton === 1,
+    name + ": Admin new-product photo uploader is missing");
+  assert(report.adminImageTools.productRows > 0 &&
+         report.adminImageTools.replacePhotoButtons === report.adminImageTools.productRows &&
+         report.adminImageTools.photoStatusRows === report.adminImageTools.productRows,
+    name + ": Admin product photo status/replace controls are incomplete");
+  assert(report.adminImageTools.legacyImagePromptButtons === 0 &&
+         report.adminImageTools.demoOrderLabels === 0,
+    name + ": obsolete Admin controls or demo labels remain");
   assert(report.fakeBrandPlaceholder === false, name + ": generic shop-logo placeholder appears on product images");
   assert(report.searchPlaceholder === "प्रोडक्ट या कैटेगरी खोजें...", name + ": unsupported search placeholder: " + JSON.stringify(report.searchPlaceholder));
   assert(report.splashVisible === false, name + ": splash overlay remained visible after startup");
