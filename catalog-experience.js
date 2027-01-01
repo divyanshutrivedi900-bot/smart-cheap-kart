@@ -149,6 +149,17 @@
   function renderCatalog() {
     const root=$("products"); if(!root)return;
     const all=getProducts();
+    const loadState=window.sckProductsLoadState||"loading";
+    if(!all.length&&loadState==="loading"){
+      root.innerHTML='<div class="sck-catalog-status" role="status"><span class="sck-catalog-spinner" aria-hidden="true"></span><b>स्टोर के products लोड हो रहे हैं…</b><small>Live catalogue se products aa rahe hain.</small></div>';
+      const countEl=$("resultCount");if(countEl)countEl.textContent="Loading…";
+      updateFilterUi(0,0);return;
+    }
+    if(!all.length&&loadState==="error"){
+      root.innerHTML='<div class="sck-catalog-status is-error" role="alert"><span aria-hidden="true">⚠️</span><b>Products abhi load nahi ho paaye</b><small>Internet connection check karke dobara try karein.</small><button type="button" id="sckRetryProducts">Retry products</button></div>';
+      const countEl=$("resultCount");if(countEl)countEl.textContent="Unavailable";
+      updateFilterUi(0,0);return;
+    }
     const query=String($("search")?.value||"").trim().toLowerCase();
     const min=state.min===""?null:Number(state.min),max=state.max===""?null:Number(state.max);
     let rows=all.filter((p)=>{
@@ -250,6 +261,7 @@
     const root=$("products");if(root&&!root.dataset.sckCatalogBound){
       root.dataset.sckCatalogBound="1";
       root.addEventListener("click",(event)=>{
+        if(event.target.closest("#sckRetryProducts")){window.loadSupabaseProducts?.();return;}
         const view=event.target.closest("[data-view-product]");if(view){openProduct(view.dataset.viewProduct);return;}
         const add=event.target.closest("[data-add-product]");if(add&&!add.disabled){const p=productById(add.dataset.addProduct);if(p){window.addCart?.(p.id);add.textContent="Added";setTimeout(()=>{if(add.isConnected)add.textContent="Add to cart";},1100);}return;}
         const save=event.target.closest("[data-save-product]");if(save){const isNowSaved=toggleSaved(save.dataset.saveProduct);save.textContent=isNowSaved?"♥ Saved":"♡ Save";save.classList.toggle("is-saved",isNowSaved);save.setAttribute("aria-label",isNowSaved?"Remove from wishlist":"Save to wishlist");}
