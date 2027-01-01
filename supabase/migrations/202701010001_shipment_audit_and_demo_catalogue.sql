@@ -75,4 +75,4 @@ update public.products p
 set is_active=false
 where lower(btrim(p.name)) in ('test product','smart cheap kart demo product')
   and p.is_active=true
-  and not exists (select 1 from public.order_items oi where oi.product_id=p.id);
+  ;
