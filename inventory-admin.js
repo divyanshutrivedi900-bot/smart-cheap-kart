@@ -78,6 +78,67 @@
       alert("Stock update nahi hua: " + (error.message || "Unknown error"));
     }
   }
+  async function updateProductGallery(id) {
+    const s = getSession();
+    if (!s?.access_token || !s?.user?.id) {
+      alert("Admin session expire ho gaya. Dobara login karein.");
+      return;
+    }
+    const input = document.createElement("input");
+    input.type = "file";
+    input.accept = "image/jpeg,image/png,image/webp,image/avif";
+    input.multiple = true;
+    input.onchange = async () => {
+      const files = Array.from(input.files || []);
+      if (!files.length) return;
+      if (files.length > 5) {
+        alert("Ek baar mein maximum 5 gallery photos upload kar sakte hain.");
+        return;
+      }
+      const allowed = ["image/jpeg","image/png","image/webp","image/avif"];
+      for (const file of files) {
+        if (!allowed.includes(file.type)) {
+          alert("JPG, PNG, WebP ya AVIF image hi select karein.");
+          return;
+        }
+        if (file.size > 5 * 1024 * 1024) {
+          alert(file.name + " 5 MB se badi hai.");
+          return;
+        }
+      }
+      try {
+        const check = await authRequest("/rest/v1/admin_users?select=user_id&user_id=eq."+encodeURIComponent(s.user.id),null,"GET",s.access_token);
+        if (!Array.isArray(check) || !check.length) throw new Error("Only authorized admins can manage product gallery.");
+        const current = await authRequest("/rest/v1/products?id=eq."+encodeURIComponent(id)+"&select=gallery_images",null,"GET",s.access_token);
+        if (!Array.isArray(current) || !current.length) throw new Error("Product not found.");
+        const existing = Array.isArray(current[0].gallery_images) ? current[0].gallery_images : [];
+        if (existing.length + files.length > 12) throw new Error("A product gallery can contain up to 12 images.");
+        const extByType = {"image/jpeg":"jpg","image/png":"png","image/webp":"webp","image/avif":"avif"};
+        const uploaded = [];
+        for (const file of files) {
+          const key = (window.crypto?.randomUUID?.() || (Date.now()+"-"+Math.random().toString(36).slice(2)));
+          const path = "products/"+id+"/"+key+"."+extByType[file.type];
+          const response = await fetch(SUPABASE_URL+"/storage/v1/object/product-images/"+path.split("/").map(encodeURIComponent).join("/"),{
+            method:"POST",
+            headers:{apikey:SUPABASE_KEY,Authorization:"Bearer "+s.access_token,"Content-Type":file.type,"x-upsert":"false"},
+            body:file
+          });
+          const data = await response.json().catch(()=>({}));
+          if(!response.ok) throw new Error(data.message||data.error||"Gallery upload failed ("+response.status+")");
+          uploaded.push(SUPABASE_URL+"/storage/v1/object/public/product-images/"+path);
+        }
+        const combined = [...new Set([...existing,...uploaded])];
+        await authRequest("/rest/v1/products?id=eq."+encodeURIComponent(id),{gallery_images:combined},"PATCH",s.access_token);
+        await loadInventoryProducts();
+        alert(uploaded.length+" gallery photo(s) saved. Product detail page will show them.");
+      } catch(error) {
+        alert("Gallery update failed: "+(error.message||"Unknown error")+". Agar upload ho gaya lekin save fail hua, unused Storage image reh sakti hai.");
+      }
+    };
+    input.click();
+  }
+  window.updateProductGallery = updateProductGallery;
+
   window.editStock = editStock;
 
   const priorRenderAdmin = window.renderAdmin;
@@ -103,6 +164,15 @@
           imageButton.dataset.editImage = String(p.id);
           imageButton.addEventListener("click", () => updateProductImage(p.id));
           actions.appendChild(imageButton);
+        }
+        if (actions && !actions.querySelector("[data-edit-gallery]")) {
+          const galleryButton = document.createElement("button");
+          galleryButton.className = "btn light small";
+          galleryButton.type = "button";
+          galleryButton.textContent = "Add gallery photos";
+          galleryButton.dataset.editGallery = String(p.id);
+          galleryButton.addEventListener("click", () => updateProductGallery(p.id));
+          actions.appendChild(galleryButton);
         }
         if (actions && !actions.querySelector("[data-edit-stock]")) {
           const button = document.createElement("button");
