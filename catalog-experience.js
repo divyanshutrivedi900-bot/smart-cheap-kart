@@ -188,7 +188,7 @@
     const stock=Number(p.stock??0),inCart=Number((typeof cart!=="undefined"?cart:{})[p.id]||0),remaining=Math.max(0,stock-inCart);
     const stockText=stock<=0?"Out of stock":remaining<=0?"Available units in cart":remaining<=5?"Only "+remaining+" left":"In stock";
     const sale=discount(p),saved=isSaved(p.id);
-    const image=src?'<img class="sck-catalog-image" src="'+esc(src)+'" alt="'+name+'" loading="lazy" decoding="async" width="640" height="640">':'<span class="sck-product-placeholder" aria-hidden="true">'+iconFor(p)+'</span>';
+    const image=src?'<img class="sck-catalog-image" src="'+esc(src)+'" alt="'+name+'" loading="lazy" decoding="async" width="640" height="640">':'<span class="sck-product-placeholder" aria-label="Product photo coming soon"><b>'+iconFor(p)+'</b><small>Photo coming soon</small></span>';
     return '<article class="card sck-product-card" data-sck-decorated="1" data-product-id="'+id+'"><div class="photo sck-catalog-media"><button type="button" class="sck-product-image-button" data-view-product="'+id+'" aria-label="View '+name+'">'+image+'</button>'+(sale?'<span class="sck-discount-tag">'+sale+'% OFF</span>':"")+'<span class="sck-stock-tag '+(stock<=0?"is-out":remaining<=0?"is-low":stock<=5?"is-low":"")+'">'+stockText+'</span></div><div class="details sck-product-details"><div class="sck-product-category">'+esc(p.cat||p.category||"Shopping")+'</div><h3>'+name+'</h3><p class="sck-product-description">'+esc(p.desc||p.description||"")+'</p><div class="sck-price-row"><strong>'+money(p.price)+'</strong>'+(Number(p.old||p.old_price)>Number(p.price)?'<del>'+money(p.old||p.old_price)+'</del>':"")+'</div><div class="sck-product-actions"><button type="button" class="btn add" data-add-product="'+id+'" '+(remaining<=0?"disabled":"")+'>Add to cart</button><button type="button" class="sck-view-btn" data-view-product="'+id+'">View details</button><button type="button" class="sck-save-btn '+(saved?"is-saved":"")+'" data-save-product="'+id+'" aria-label="'+(saved?"Remove from wishlist":"Save to wishlist")+'">'+(saved?"♥ Saved":"♡ Save")+'</button></div></div></article>';
   }
   function isSaved(id) {
@@ -202,7 +202,7 @@
     return !wasSaved;
   }
   function fallbackHtml(p) {
-    return '<div class="sck-product-placeholder sck-product-placeholder-large"><span>'+iconFor(p)+'</span><small>SMART CHEAP KART</small></div>';
+    return '<div class="sck-product-placeholder sck-product-placeholder-large"><span>'+iconFor(p)+'</span><small>Photo coming soon</small></div>';
   }
   function ensureModal() {
     let overlay=$("sckProductDetailV2");if(overlay)return overlay;
