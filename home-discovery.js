@@ -47,27 +47,42 @@
   function refreshCategoryRail(items) {
     const rail = $("sckCategoryRail");
     if (!rail) return;
-    const names = [...new Set(items.map((p) => String(p.cat || p.category || "").trim()).filter(Boolean))];
-    const markup = [
-      '<button type="button" data-category="All"><span>✦</span><b>सभी प्रोडक्ट</b></button>',
-      ...names.map((name) => {
-        const count = items.filter((p) => String(p.cat || p.category || "") === name).length;
-        return '<button type="button" data-category="' + esc(name) + '"><span>' +
-          (categoryIcons[name] || "🛍️") + '</span><b>' + esc(name) +
-          (count > 1 ? ' · ' + count : '') + '</b></button>';
-      })
+    const definitions = [
+      {label:"Electronics",category:"Electronics",icon:"📱"},
+      {label:"Fashion",category:"Fashion",icon:"👕"},
+      {label:"Beauty",category:"Beauty",icon:"✨"},
+      {label:"Home & Kitchen",category:"Home & Kitchen",icon:"🏠"},
+      {label:"Grocery",category:"Grocery",icon:"🛒"},
+      {label:"Sports",category:"Sports",icon:"⚽"},
+      {label:"Accessories",category:"Accessories",icon:"🎒"}
     ];
-    rail.innerHTML = markup.join("");
-    rail.setAttribute("aria-label", "उपलब्ध प्रोडक्ट कैटेगरी");
+    const tiles = [
+      {label:"सभी प्रोडक्ट",category:"All",icon:"✦",count:items.length,active:true},
+      ...definitions.map((entry) => ({
+        ...entry,
+        count:items.filter((p) => String(p.cat || p.category || "") === entry.category).length
+      }))
+    ];
+    rail.innerHTML = tiles.map((entry) => {
+      const disabled = !entry.active && entry.count === 0;
+      return '<button type="button" data-category="' + esc(entry.category) + '"' +
+        (disabled ? ' disabled aria-disabled="true" class="is-coming-soon"' : '') +
+        '><span>' + entry.icon + '</span><b>' + esc(entry.label) + '</b><small>' +
+        (disabled ? 'जल्द आ रहा है' : (entry.count + ' प्रोडक्ट')) +
+        '</small></button>';
+    }).join("");
+    rail.setAttribute("aria-label", "उपलब्ध और आने वाली प्रोडक्ट कैटेगरी");
     const coming = $("sckHomeComing");
     if (coming) coming.innerHTML =
-      '<span aria-hidden="true">＋</span><span><strong>और कैटेगरी जल्द आ रही हैं</strong>नई कैटेगरी तभी दिखेंगी जब उनके वास्तविक प्रोडक्ट जोड़े जाएँगे।</span>';
+      '<span aria-hidden="true">＋</span><span><strong>नई कैटेगरी पर काम जारी है</strong>' +
+      'अभी Electronics में वास्तविक products उपलब्ध हैं। बाकी categories inventory आने पर खुलेंगी।</span>';
     try {
-      if (Array.isArray(cats)) cats.splice(0, cats.length, "All", ...names);
+      const availableCategories = [...new Set(items.map((p) =>
+        String(p.cat || p.category || "").trim()).filter(Boolean))];
+      if (Array.isArray(cats)) cats.splice(0, cats.length, "All", ...availableCategories);
       if (typeof window.renderCats === "function") window.renderCats();
     } catch (_) {}
   }
-
   function productMarkup(p) {
     const id = esc(p.id);
     const image = String(p.image_url || "").trim();
@@ -102,7 +117,7 @@
       root.innerHTML =
         '<section class="sck-home-shelf" id="sckHomePicks">' +
           '<div class="sck-home-heading"><div><span class="sck-home-eyebrow">SMART PICKS</span>' +
-          '<h2>अभी उपलब्ध प्रोडक्ट</h2><p>स्टोर में मौजूद असली प्रोडक्ट देखें।</p></div>' +
+          '<h2>आपके लिए चुने गए प्रोडक्ट</h2><p>अभी स्टोर में उपलब्ध असली products।</p></div>' +
           '<button type="button" class="sck-home-see-all" data-home-catalog>सभी देखें →</button></div>' +
           '<div class="sck-home-product-rail" id="sckHomeProductRail" aria-live="polite"></div>' +
         '</section>' +
@@ -116,7 +131,7 @@
       const support = $("sckHomeSupportLink");
       const trust = document.querySelector(".trustbar");
       const rail = $("sckCategoryRail");
-      const anchor = support || trust || rail || hero;
+      const anchor = rail || hero;
       anchor.insertAdjacentElement("afterend", root);
     }
 
