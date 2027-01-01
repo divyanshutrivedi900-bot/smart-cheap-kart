@@ -93,6 +93,15 @@
           info.dataset.stockAdded = "1";
         }
         const actions = row.lastElementChild;
+        if (actions && !actions.querySelector("[data-edit-image]")) {
+          const imageButton = document.createElement("button");
+          imageButton.className = "btn light small";
+          imageButton.type = "button";
+          imageButton.textContent = "Update image";
+          imageButton.dataset.editImage = String(p.id);
+          imageButton.addEventListener("click", () => updateProductImage(p.id));
+          actions.appendChild(imageButton);
+        }
         if (actions && !actions.querySelector("[data-edit-stock]")) {
           const button = document.createElement("button");
           button.className = "btn light small";
@@ -108,6 +117,22 @@
         }
       });
     };
+  }
+
+  async function updateProductImage(id) {
+    const p = products.find((item) => String(item.id) === String(id));
+    if (!p) return;
+    const url = prompt("Product image ka public HTTPS URL daalein. Behtar: pehle Upload product image se file upload karein.", p.image_url || "");
+    if (url === null) return;
+    const clean = url.trim();
+    if (clean && !/^https:\/\//i.test(clean)) { alert("Image URL https:// se shuru hona chahiye."); return; }
+    const s = getSession();
+    if (!s?.access_token) { alert("Admin session expire ho gaya. Dobara login karein."); return; }
+    try {
+      await authRequest("/rest/v1/products?id=eq." + encodeURIComponent(id), { image_url: clean || null }, "PATCH", s.access_token);
+      await loadInventoryProducts();
+      alert("Product image update ho gayi.");
+    } catch (error) { alert("Image update nahi hui: " + (error.message || "Unknown error")); }
   }
 
   const priorAddProduct = window.addProduct;
