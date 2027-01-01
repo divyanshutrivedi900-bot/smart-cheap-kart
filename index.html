@@ -151,7 +151,7 @@ async function loadSupabaseProducts(){
       name:p.name,
       cat:p.category,
       price:Number(p.price),
-      old:Number(p.price),
+      old:Number(p.old_price ?? p.price),
       emoji:"🛍️",
       image_url:p.image_url||"",
       desc:p.description||"Smart choice"
@@ -170,5 +170,5 @@ async function loadSupabaseProducts(){
 }
 
 loadSupabaseProducts();
-</script><script src="store-upgrade.js"></script><script src="customer-orders.js?v=2"></script><script src="inventory-admin.js?v=1"></script><script src="app-shell.js?v=3"></script><script src="marketplace-ui.js?v=1"></script><script src="account-auth-fix.js?v=2"></script><script src="account-console.js?v=3"></script><script src="site-navigation.js?v=2"></script>
+</script><script src="store-upgrade.js"></script><script src="customer-orders.js?v=2"></script><script src="inventory-admin.js?v=1"></script><script src="app-shell.js?v=3"></script><script src="marketplace-ui.js?v=1"></script><script src="account-auth-fix.js?v=2"></script><script src="account-console.js?v=3"></script><script src="site-navigation.js?v=3"></script><script src="shopping-ux.js?v=1"></script>
 </body></html>
