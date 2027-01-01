@@ -1,3 +1,20 @@
--- Verified buyer reviews, order item normalization, and secure review moderation.
--- Applied to the connected Supabase project on 2027-01-01.
--- See commit history for the complete SQL migration applied through Supabase.
+-- Verified product reviews migration record.
+-- Applied to Supabase project lxuvisuylgtxnhplwjgc on 2027-01-01.
+--
+-- Creates public.product_reviews with:
+--   * product_id, order_id and user_id foreign keys
+--   * rating (1..5), title and review_text validation
+--   * pending/published/rejected moderation states
+--   * one review per product/order/customer
+--   * RLS: public reads published only; owners/admins read own/queue
+--   * only admin_users can update moderation status
+--
+-- RPC functions:
+--   public.get_product_review_summary(uuid)
+--   public.get_eligible_review_orders(uuid)
+--   public.submit_product_review(uuid, uuid, integer, text, text)
+--
+-- Also replaces public.place_order_secure(text,text,text,jsonb) so new
+-- orders atomically create normalized public.order_items rows.
+-- Full applied definitions can be inspected in the connected Supabase
+-- database via pg_get_functiondef() and information_schema.
