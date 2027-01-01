@@ -20,7 +20,7 @@ html.sck-booting,html.sck-booting body{overflow:hidden}
 @keyframes sckSplashRise{from{opacity:0;transform:translateY(12px) scale(.96)}to{opacity:1;transform:none}}
 @keyframes sckSplashLoad{from{transform:scaleX(0)}to{transform:scaleX(1)}}
 @media(prefers-reduced-motion:reduce){.sck-splash-brand,.sck-splash-brand>i:after{animation:none}#sckSplash{transition:none}}
-</style><link rel=""stylesheet" href="premium-store.css?v=3"><link rel="stylesheet" href="home-discovery.css?v=2"><link rel="stylesheet" href="catalog-controls.css?v=1"><link rel="stylesheet" href="product-reviews.css?v=1"><link rel="stylesheet" href="catalog-experience.css?v=1">
+</style><link rel="stylesheet" href="premium-store.css?v=4"><link rel="stylesheet" href="home-discovery.css?v=2"><link rel="stylesheet" href="product-reviews.css?v=1"><link rel="stylesheet" href="catalog-experience.css?v=1">
 </head><body>
 <div id="sckSplash" role="status" aria-label="Smart Cheap Kart is loading"><div class="sck-splash-brand"><div class="sck-splash-mark">SK</div><b>SMART <span>CHEAP</span> KART</b><small>Shop smart. Save more.</small><i></i></div></div>
 <div class="top">🎉 Smart deals, everyday savings · Welcome to Smart Cheap Kart</div>
@@ -30,12 +30,11 @@ html.sck-booting,html.sck-booting body{overflow:hidden}
 <section class="trustbar" aria-label="Shopping features"><div class="trustitem"><div class="trusticon">💬</div><div><b>WhatsApp Order</b><span>Direct order confirmation</span></div></div><div class="trustitem"><div class="trusticon">💵</div><div><b>Cash on Delivery</b><span>Pay when delivered</span></div></div><div class="trustitem"><div class="trusticon">🛍️</div><div><b>Easy Shopping</b><span>Browse and add to cart</span></div></div></section>
 <section id="accountPanel" class="panel"><div class="row"><h2 id="accountTitle">Customer Account</h2><button class="btn light" onclick="toggleAccount()">Close ✕</button></div><p class="muted">Create an account or sign in with your email.</p><label class="field">Email<input id="authEmail" type="email" autocomplete="email" placeholder="you@example.com"></label><label class="field">Password<input id="authPassword" type="password" autocomplete="current-password" minlength="8" placeholder="At least 8 characters"></label><div class="row"><button class="btn" onclick="signUp()">Create account</button><button class="btn dark" onclick="signIn()">Login</button></div><button class="btn light" style="margin-top:10px" onclick="resetPassword()">Forgot password?</button><div id="authStatus" class="notice" style="display:none"></div><div class="row" style="margin-top:12px"><span id="authUserLabel" class="muted small">Not signed in</span><button id="logoutButton" class="btn light" style="display:none" onclick="signOut()">Logout</button></div></section><section id="cartPanel" class="panel"><div class="row"><h2>Your Cart</h2><button class="btn light" onclick="toggleCart()">Close ✕</button></div><div id="cartItems"></div><div class="row"><h3 id="cartTotal">Total: ₹0</h3><button class="btn" onclick="checkout()">Checkout</button></div></section>
 <section id="adminPanel" class="panel"><div class="adminHead"><div class="row"><div><b>SMART CHEAP KART</b><div class="small">Store Admin Dashboard</div></div><button class="btn gold" onclick="toggleAdmin()">Close ✕</button></div></div><div class="notice">सुरक्षित Admin Dashboard: केवल Supabase के admin_users में दर्ज अकाउंट को अनुमति मिलेगी। Products और Orders Supabase database से manage होंगे।</div><div class="adminGrid"><div class="stat"><span class="muted">Products</span><strong id="statProducts">0</strong></div><div class="stat"><span class="muted">Cart items</span><strong id="statCart">0</strong></div><div class="stat"><span class="muted">Demo orders</span><strong id="statOrders">0</strong></div></div><h3>Add a product</h3><div class="formgrid"><label class="field">Product name<input id="pname" placeholder="e.g. Classic T-shirt"></label><label class="field">Category<select id="pcat"><option>Electronics</option><option>Fashion</option><option>Home & Kitchen</option><option>Beauty</option><option>Grocery</option><option>Sports</option><option>Accessories</option></select></label><label class="field">Price (₹)<input id="pprice" type="number" min="1" placeholder="499"></label><label class="field">Old price (₹)<input id="pold" type="number" min="1" placeholder="699"></label><label class="field">Emoji / icon<input id="pemoji" maxlength="4" placeholder="🎁"></label><label class="field">Product image URL<input id="pimage" type="url" placeholder="https://..."></label><label class="field">Short description<input id="pdesc" placeholder="Product description"></label></div><button class="btn" onclick="addProduct()">+ Add product</button><h3 style="margin-top:22px">Manage products</h3><div id="adminProducts"></div><h3 style="margin-top:22px">Recent demo orders</h3><div id="adminOrders" class="muted">No orders yet.</div></section>
-<section id="catalog"><div class="section"><h2>Shop by category</h2><span class="muted">Find your favourites</span></div><div class="cats" id="categories"></div><div class="section"><h2>सभी प्रोडक्ट</h2><span class="muted" id="resultCount"></span></div><div class="grid" id="products"></div></section>
+<section id="catalog"><div class="section"><h2>Shop by category</h2><span class="muted">Find your favourites</span></div><div class="cats" id="categories"></div><div class="section"><h2>सभी प्रोडक्ट</h2><span class="muted" id="resultCount"></span></div><div class="grid" id="products" aria-live="polite"><div class="sck-catalog-status" role="status">स्टोर के products लोड हो रहे हैं…</div></div></section>
 </main><footer class="foot">© 2027 Smart Cheap Kart · Online storefront<br>Product availability and final details are confirmed on WhatsApp.<br>Shop smart. Save more.</footer>
 <script>
-const seed=[
-[1,"Wireless Headphones","Electronics",899,1299,"🎧","Clear sound for music and calls"],[2,"Smart Watch","Electronics",1199,1799,"⌚","Your everyday smart companion"],[3,"Bluetooth Speaker","Electronics",699,999,"🔊","Portable sound, big vibes"],[4,"Running Shoes","Fashion",999,1499,"👟","Comfort for every step"],[5,"Classic T-Shirt","Fashion",399,599,"👕","Easy everyday style"],[6,"Travel Backpack","Fashion",699,999,"🎒","Ready for college and travel"],[7,"Cookware Set","Home & Kitchen",1299,1699,"🍳","Useful kitchen essentials"],[8,"Study Desk Lamp","Home & Kitchen",499,699,"💡","Brighten your workspace"],[9,"Face Care Kit","Beauty",549,799,"🧴","Daily personal care"],[10,"Fresh Fragrance","Beauty",399,599,"🌸","A refreshing everyday scent"],[11,"Daily Grocery Combo","Grocery",499,599,"🛍️","Everyday household essentials"],[12,"Dry Fruits Pack","Grocery",349,449,"🥜","A tasty snack option"],[13,"Football","Sports",599,799,"⚽","For practice and play"],[14,"Yoga Mat","Sports",449,649,"🧘","Workout and stretching"],[15,"Phone Case","Accessories",199,299,"📱","Everyday phone protection"],[16,"Classic Sunglasses","Accessories",399,599,"🕶️","A classic finishing touch"]];
-let products=JSON.parse(localStorage.getItem("sck_products")||"null")||seed.map(x=>({id:x[0],name:x[1],cat:x[2],price:x[3],old:x[4],emoji:x[5],desc:x[6]}));
+let products=[];
+window.sckProductsLoadState = "loading";
 let cart={},orders=JSON.parse(localStorage.getItem("sck_orders")||"[]"),category="All";
 const cats=["All","Electronics","Fashion","Home & Kitchen","Beauty","Grocery","Sports","Accessories"];
 function save(){localStorage.setItem("sck_products",JSON.stringify(products))}
@@ -43,7 +42,7 @@ function renderCats(){document.getElementById("categories").innerHTML=cats.map(c
 function setCat(c){category=c;renderCats();renderProducts()}
 function renderProducts(){let q=document.getElementById("search").value.toLowerCase();let a=products.filter(p=>!/^test product$/i.test(String(p.name||"").trim())&&!/demo product/i.test(String(p.name||""))&&(category==="All"||p.cat===category)&&(String(p.name||"").toLowerCase().includes(q)||(String(p.cat||"").toLowerCase().includes(q)||String(p.desc||"").toLowerCase().includes(q))));document.getElementById("resultCount").textContent=a.length+" products";document.getElementById("products").innerHTML=a.map(p=>"<article class=\"card\"><div class=\"photo\">"+productPhoto(p)+"</div><div class=\"details\"><h3>"+esc(p.name)+"</h3><div class=\"muted\">"+esc(p.desc||p.cat)+"</div><div class=\"price\">₹"+Number(p.price).toLocaleString("en-IN")+(Number(p.old)>Number(p.price)?"<span class=\"old\">₹"+Number(p.old).toLocaleString("en-IN")+"</span>":"")+"</div><button class=\"btn add\" onclick=\"addCart('"+p.id+"')\">Add to cart</button></div></article>").join("")||"<p>No products found.</p>"}
 function esc(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
-function productPhoto(p){const u=String(p.image_url||"").trim();if(u.startsWith("https://")||u.startsWith("http://"))return '<img src="'+esc(u)+'" alt="'+esc(p.name)+'" loading="lazy" data-product-image="true">';const category=String(p.cat||p.category||"").trim();const name=String(p.name||"").toLowerCase();const icons={"Electronics":"📱","Fashion":"👕","Home & Kitchen":"🏠","Beauty":"✨","Grocery":"🛒","Sports":"⚽","Accessories":"🎒"};const fallback=/earbud|headphone|headset/.test(name)?"🎧":(icons[category]||"🛍️");return '<div class="photo-placeholder"><span>'+esc(p.emoji||fallback)+'</span><small>SMART CHEAP KART</small></div>'}
+function productPhoto(p){const u=String(p.image_url||"").trim();if(/^https:\/\//i.test(u))return '<img src="'+esc(u)+'" alt="'+esc(p.name)+'" loading="lazy" decoding="async" data-product-image="true">';const category=String(p.cat||p.category||"").trim();const name=String(p.name||"").toLowerCase();const icons={"Electronics":"📱","Fashion":"👕","Home & Kitchen":"🏠","Beauty":"✨","Grocery":"🛒","Sports":"⚽","Accessories":"🎒"};const fallback=/earbud|headphone|headset/.test(name)?"🎧":(icons[category]||"🛍️");return '<div class="photo-placeholder"><span>'+esc(fallback)+'</span><small>Product photo coming soon</small></div>'}
 function addCart(id){cart[id]=(cart[id]||0)+1;updateCart()}
 function changeQty(id,n){cart[id]+=n;if(cart[id]<=0)delete cart[id];updateCart()}
 function updateCart(){let es=Object.entries(cart);let count=es.reduce((s,[id,n])=>s+n,0);document.getElementById("cartCount").textContent=count;document.getElementById("statCart").textContent=count;document.getElementById("cartItems").innerHTML=es.map(([id,n])=>{let p=products.find(x=>x.id==id);return p?`<div class="cartline"><span>${p.emoji} ${esc(p.name)}<br><b>₹${p.price*n}</b></span><span class="qty"><button onclick="changeQty('${id}',-1)">−</button> ${n} <button onclick="changeQty('${id}',1)">+</button></span></div>`:""}).join("")||"<p>Your cart is empty.</p>";let total=es.reduce((s,[id,n])=>s+(products.find(p=>p.id==id)?.price||0)*n,0);document.getElementById("cartTotal").textContent="Total: ₹"+total}
@@ -148,51 +147,34 @@ return '<div class="adminItem" style="align-items:flex-start"><span style="min-w
 }).join('')||'No orders yet.';
 }
 async function loadSupabaseProducts(){
+  window.sckProductsLoadState = "loading";
   const url="https://lxuvisuylgtxnhplwjgc.supabase.co/rest/v1/products?select=id,name,description,price,old_price,category,image_url,gallery_images,stock,is_active,created_at&is_active=eq.true";
-
   const key="sb_publishable_vpwfZ5c1-yXoQ0jMZVvxcA_2dbZjF0m";
-
   try{
-    const response=await fetch(url,{
-      headers:{
-        apikey:key,
-        Authorization:"Bearer "+key
-      }
-    });
-
-    if(!response.ok){
-      throw new Error("Supabase error: "+response.status);
-    }
-
+    const response=await fetch(url,{headers:{apikey:key,Authorization:"Bearer "+key}});
+    if(!response.ok)throw new Error("Supabase error: "+response.status);
     const data=await response.json();
-
-    products.splice(0,products.length,...data.map((p,i)=>({
-      id:p.id,
-      name:p.name,
-      cat:p.category,
-      price:Number(p.price),
-      old:Number(p.old_price ?? p.price),
-      emoji:"🛍️",
-      image_url:p.image_url||"",
-      gallery_images:Array.isArray(p.gallery_images)?p.gallery_images:[],
-      stock:Number(p.stock??0),
-      created_at:p.created_at||null,
-      desc:p.description||"Smart choice"
+    const liveProducts=Array.isArray(data)?data.filter(p=>!/^test product$/i.test(String(p.name||"").trim())&&!/demo product/i.test(String(p.name||""))):[];
+    products.splice(0,products.length,...liveProducts.map(p=>({
+      id:p.id,name:p.name,cat:p.category,price:Number(p.price),old:Number(p.old_price??p.price),
+      emoji:/earbud|headphone|headset/i.test(String(p.name||""))?"🎧":"🛍️",
+      image_url:p.image_url||"",gallery_images:Array.isArray(p.gallery_images)?p.gallery_images:[],
+      stock:Number(p.stock??0),created_at:p.created_at||null,desc:p.description||"Smart choice"
     })));
-
-    renderCats();
-    renderProducts();
-    updateCart();
-    renderAdmin();
-
-    console.log("Supabase products loaded:",data.length);
+    window.sckProductsLoadState="ready";
+    renderCats();window.renderProducts?.();updateCart();renderAdmin();
+    console.log("Supabase products loaded:",liveProducts.length);
+    return liveProducts;
   }catch(error){
-    console.error(error);
-    alert("Products load nahi hue. Supabase RLS policy check karein.");
+    products.splice(0,products.length);window.sckProductsLoadState="error";
+    console.error("Store catalogue failed to load:",error);
+    window.renderProducts?.();
+    const count=document.getElementById("resultCount");if(count)count.textContent="Catalogue unavailable";
+    return [];
   }
 }
 
 loadSupabaseProducts();
 </script><script src="operations-center.js?v=5"></script>
-<script src="product-image-upload.js?v=1"></script><script src="store-upgrade.js"></script><script src="customer-orders.js?v=3"></script><script src="inventory-admin.js?v=1"></script><script src="app-shell.js?v=5"></script><script src="marketplace-ui.js?v=1"></script><script src="account-auth-fix.js?v=2"></script><script src="account-console.js?v=4"></script><script src="site-navigation.js?v=5"></script><script src="shopping-ux.js?v=1"></script><script src="home-discovery.js?v=2"></script><script src="catalog-controls.js?v=1"></script><script src="product-reviews.js?v=1"></script><script src="catalog-experience.js?v=1"></script>
+<script src="product-image-upload.js?v=1"></script><script src="store-upgrade.js?v=2"></script><script src="customer-orders.js?v=3"></script><script src="inventory-admin.js?v=1"></script><script src="app-shell.js?v=5"></script><script src="marketplace-ui.js?v=2"></script><script src="account-auth-fix.js?v=2"></script><script src="account-console.js?v=4"></script><script src="site-navigation.js?v=6"></script><script src="shopping-ux.js?v=1"></script><script src="home-discovery.js?v=2"></script><script src="product-reviews.js?v=1"></script><script src="catalog-experience.js?v=2"></script>
 </body></html>

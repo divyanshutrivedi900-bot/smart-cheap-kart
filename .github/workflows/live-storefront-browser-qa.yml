@@ -1,0 +1,39 @@
+name: Live storefront browser QA
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  chromium-mobile-and-desktop:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - name: Wait for GitHub Pages deployment
+        run: sleep 60
+      - name: Checkout source
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install Playwright
+        run: npm install --no-save playwright
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Test live storefront in Chromium
+        env:
+          SCK_BASE_URL: https://divyanshutrivedi900-bot.github.io/smart-cheap-kart/
+          QA_RUN_ID: ${{ github.run_id }}
+        run: node .github/scripts/live-storefront-smoke.cjs
+      - name: Upload browser screenshots and report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: smart-cheap-kart-live-browser-qa
+          path: artifacts/
+          if-no-files-found: warn

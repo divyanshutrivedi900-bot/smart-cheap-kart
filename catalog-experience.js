@@ -149,6 +149,17 @@
   function renderCatalog() {
     const root=$("products"); if(!root)return;
     const all=getProducts();
+    const loadState=window.sckProductsLoadState||"loading";
+    if(!all.length&&loadState==="loading"){
+      root.innerHTML='<div class="sck-catalog-status" role="status"><span class="sck-catalog-spinner" aria-hidden="true"></span><b>स्टोर के products लोड हो रहे हैं…</b><small>Live catalogue se products aa rahe hain.</small></div>';
+      const countEl=$("resultCount");if(countEl)countEl.textContent="Loading…";
+      updateFilterUi(0,0);return;
+    }
+    if(!all.length&&loadState==="error"){
+      root.innerHTML='<div class="sck-catalog-status is-error" role="alert"><span aria-hidden="true">⚠️</span><b>Products abhi load nahi ho paaye</b><small>Internet connection check karke dobara try karein.</small><button type="button" id="sckRetryProducts">Retry products</button></div>';
+      const countEl=$("resultCount");if(countEl)countEl.textContent="Unavailable";
+      updateFilterUi(0,0);return;
+    }
     const query=String($("search")?.value||"").trim().toLowerCase();
     const min=state.min===""?null:Number(state.min),max=state.max===""?null:Number(state.max);
     let rows=all.filter((p)=>{
@@ -177,7 +188,7 @@
     const stock=Number(p.stock??0),inCart=Number((typeof cart!=="undefined"?cart:{})[p.id]||0),remaining=Math.max(0,stock-inCart);
     const stockText=stock<=0?"Out of stock":remaining<=0?"Available units in cart":remaining<=5?"Only "+remaining+" left":"In stock";
     const sale=discount(p),saved=isSaved(p.id);
-    const image=src?'<img class="sck-catalog-image" src="'+esc(src)+'" alt="'+name+'" loading="lazy" decoding="async" width="640" height="640">':'<span class="sck-product-placeholder" aria-hidden="true">'+iconFor(p)+'</span>';
+    const image=src?'<img class="sck-catalog-image" src="'+esc(src)+'" alt="'+name+'" loading="lazy" decoding="async" width="640" height="640">':'<span class="sck-product-placeholder" aria-label="Product photo coming soon"><b>'+iconFor(p)+'</b><small>Photo coming soon</small></span>';
     return '<article class="card sck-product-card" data-sck-decorated="1" data-product-id="'+id+'"><div class="photo sck-catalog-media"><button type="button" class="sck-product-image-button" data-view-product="'+id+'" aria-label="View '+name+'">'+image+'</button>'+(sale?'<span class="sck-discount-tag">'+sale+'% OFF</span>':"")+'<span class="sck-stock-tag '+(stock<=0?"is-out":remaining<=0?"is-low":stock<=5?"is-low":"")+'">'+stockText+'</span></div><div class="details sck-product-details"><div class="sck-product-category">'+esc(p.cat||p.category||"Shopping")+'</div><h3>'+name+'</h3><p class="sck-product-description">'+esc(p.desc||p.description||"")+'</p><div class="sck-price-row"><strong>'+money(p.price)+'</strong>'+(Number(p.old||p.old_price)>Number(p.price)?'<del>'+money(p.old||p.old_price)+'</del>':"")+'</div><div class="sck-product-actions"><button type="button" class="btn add" data-add-product="'+id+'" '+(remaining<=0?"disabled":"")+'>Add to cart</button><button type="button" class="sck-view-btn" data-view-product="'+id+'">View details</button><button type="button" class="sck-save-btn '+(saved?"is-saved":"")+'" data-save-product="'+id+'" aria-label="'+(saved?"Remove from wishlist":"Save to wishlist")+'">'+(saved?"♥ Saved":"♡ Save")+'</button></div></div></article>';
   }
   function isSaved(id) {
@@ -191,7 +202,7 @@
     return !wasSaved;
   }
   function fallbackHtml(p) {
-    return '<div class="sck-product-placeholder sck-product-placeholder-large"><span>'+iconFor(p)+'</span><small>SMART CHEAP KART</small></div>';
+    return '<div class="sck-product-placeholder sck-product-placeholder-large"><span>'+iconFor(p)+'</span><small>Photo coming soon</small></div>';
   }
   function ensureModal() {
     let overlay=$("sckProductDetailV2");if(overlay)return overlay;
@@ -250,6 +261,7 @@
     const root=$("products");if(root&&!root.dataset.sckCatalogBound){
       root.dataset.sckCatalogBound="1";
       root.addEventListener("click",(event)=>{
+        if(event.target.closest("#sckRetryProducts")){window.loadSupabaseProducts?.();return;}
         const view=event.target.closest("[data-view-product]");if(view){openProduct(view.dataset.viewProduct);return;}
         const add=event.target.closest("[data-add-product]");if(add&&!add.disabled){const p=productById(add.dataset.addProduct);if(p){window.addCart?.(p.id);add.textContent="Added";setTimeout(()=>{if(add.isConnected)add.textContent="Add to cart";},1100);}return;}
         const save=event.target.closest("[data-save-product]");if(save){const isNowSaved=toggleSaved(save.dataset.saveProduct);save.textContent=isNowSaved?"♥ Saved":"♡ Save";save.classList.toggle("is-saved",isNowSaved);save.setAttribute("aria-label",isNowSaved?"Remove from wishlist":"Save to wishlist");}
