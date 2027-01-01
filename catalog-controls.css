@@ -1,0 +1,37 @@
+/* Catalog filters for mobile and desktop */
+.sck-catalog-tools{display:flex;align-items:center;justify-content:flex-end;gap:8px;margin:0 0 12px}
+.sck-filter-toggle{
+  min-height:38px;padding:8px 13px;border:1px solid #dedfee;border-radius:10px;
+  background:#fff;color:#30354b;font-size:12px;font-weight:800;
+}
+.sck-filter-toggle[aria-expanded="true"]{background:#f0efff;border-color:#d8d3ff;color:#5144c0}
+.sck-filter-count{
+  display:inline-grid;place-items:center;min-width:18px;height:18px;padding:0 4px;
+  margin-left:4px;border-radius:20px;background:#5948d8;color:#fff;font-size:10px;
+}
+.sck-filter-panel{
+  display:none;margin:0 0 14px;padding:13px;border:1px solid #e6e8f0;
+  border-radius:14px;background:#fff;box-shadow:0 5px 15px #20243a08;
+}
+.sck-filter-panel.is-open{display:block}
+.sck-filter-title{margin:0 0 11px;font-size:13px;font-weight:850;color:#2b3045}
+.sck-filter-fields{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.sck-filter-field{display:grid;gap:5px;color:#737b8d;font-size:11px;font-weight:700}
+.sck-filter-field input{
+  width:100%;min-width:0;height:40px;padding:8px 10px;border:1px solid #e0e3ec;
+  border-radius:9px;background:#fff;color:#20243a;font:inherit;font-size:13px;
+}
+.sck-filter-stock{display:flex;align-items:center;gap:8px;margin-top:12px;color:#3f465b;font-size:12px;font-weight:700}
+.sck-filter-stock input{width:17px;height:17px;accent-color:#5948d8}
+.sck-filter-actions{display:flex;justify-content:space-between;gap:8px;margin-top:13px}
+.sck-filter-actions button{min-height:37px;padding:8px 13px;border:0;border-radius:9px;font-size:12px;font-weight:800}
+.sck-filter-reset{background:#f2f3f8;color:#51586b}
+.sck-filter-apply{background:#25284f;color:#fff}
+.sck-filter-summary{margin:0 0 9px;color:#72798b;font-size:11px}
+#resultCount{white-space:nowrap}
+@media(max-width:650px){
+  .sck-catalog-tools{justify-content:space-between;margin:0 0 10px}
+  .sck-filter-toggle{min-height:36px;padding:7px 10px;font-size:11px}
+  .sck-filter-panel{padding:11px}
+  .sck-filter-fields{gap:8px}
+}
