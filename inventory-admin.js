@@ -1,0 +1,203 @@
+
+(() => {
+  "use strict";
+  const byId = (id) => document.getElementById(id);
+  const esc = (value) => String(value ?? "").replace(/[&<>"']/g, (c) => ({
+    "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
+  }[c]));
+  const getSession = () => {
+    try { return JSON.parse(localStorage.getItem("sck_auth_session") || "null"); }
+    catch (_) { return null; }
+  };
+  const money = (value) => "₹" + Number(value || 0).toLocaleString("en-IN");
+
+  function addInventoryField() {
+    if (!byId("pstock") && byId("pprice")) {
+      const priceField = byId("pprice").closest(".field");
+      if (priceField) priceField.insertAdjacentHTML("afterend",
+        '<label class="field">Opening stock<input id="pstock" type="number" min="0" step="1" value="10" placeholder="10"></label>');
+    }
+    const grid = document.querySelector("#adminPanel .adminGrid");
+    if (grid && !byId("statLowStock")) {
+      const stat = document.createElement("div");
+      stat.className = "stat";
+      stat.innerHTML = '<span class="muted">Low stock ≤ 5</span><strong id="statLowStock">0</strong>';
+      grid.appendChild(stat);
+    }
+  }
+
+  async function loadInventoryProducts() {
+    const response = await fetch(
+      SUPABASE_URL + "/rest/v1/products?select=id,name,description,price,old_price,category,image_url,stock,is_active&is_active=eq.true",
+      { headers: { apikey: SUPABASE_KEY, Authorization: "Bearer " + SUPABASE_KEY } }
+    );
+    if (!response.ok) throw new Error("Supabase products request failed (" + response.status + ")");
+    const data = await response.json();
+    products.splice(0, products.length, ...data.map((p) => ({
+      id: p.id,
+      name: p.name,
+      cat: p.category,
+      price: Number(p.price),
+      old: Number(p.old_price || p.price),
+      stock: Number(p.stock ?? 0),
+      is_active: Boolean(p.is_active),
+      emoji: "🛍️",
+      image_url: p.image_url || "",
+      desc: p.description || "Smart choice"
+    })));
+    renderCats();
+    renderProducts();
+    updateCart();
+    renderAdmin();
+    return data;
+  }
+
+  async function editStock(id) {
+    const p = products.find((item) => String(item.id) === String(id));
+    if (!p) return;
+    const entered = prompt("Available stock (0 or more)", String(p.stock ?? 0));
+    if (entered === null) return;
+    const stock = Number(entered);
+    if (!Number.isInteger(stock) || stock < 0) {
+      alert("Stock 0 ya usse bada poora number hona chahiye.");
+      return;
+    }
+    const s = getSession();
+    if (!s || !s.access_token) {
+      alert("Admin session expire ho gaya. Dobara login karein.");
+      return;
+    }
+    try {
+      await authRequest("/rest/v1/products?id=eq." + encodeURIComponent(id),
+        { stock }, "PATCH", s.access_token);
+      await loadInventoryProducts();
+      alert("Inventory updated successfully.");
+    } catch (error) {
+      alert("Stock update nahi hua: " + (error.message || "Unknown error"));
+    }
+  }
+  window.editStock = editStock;
+
+  const priorRenderAdmin = window.renderAdmin;
+  if (typeof priorRenderAdmin === "function") {
+    window.renderAdmin = function () {
+      priorRenderAdmin();
+      const low = products.filter((p) => Number(p.stock ?? 0) <= 5).length;
+      if (byId("statLowStock")) byId("statLowStock").textContent = String(low);
+      document.querySelectorAll("#adminProducts .adminItem").forEach((row, index) => {
+        const p = products[index];
+        if (!p) return;
+        const info = row.querySelector(".muted");
+        if (info && !info.dataset.stockAdded) {
+          info.textContent += " · Stock: " + Number(p.stock ?? 0);
+          info.dataset.stockAdded = "1";
+        }
+        const actions = row.lastElementChild;
+        if (actions && !actions.querySelector("[data-edit-stock]")) {
+          const button = document.createElement("button");
+          button.className = "btn light small";
+          button.type = "button";
+          button.textContent = "Edit stock";
+          button.dataset.editStock = String(p.id);
+          button.addEventListener("click", () => editStock(button.dataset.editStock));
+          actions.appendChild(button);
+        }
+        if (info && Number(p.stock ?? 0) <= 5) {
+          info.style.color = "#a16207";
+          info.style.fontWeight = "750";
+        }
+      });
+    };
+  }
+
+  const priorAddProduct = window.addProduct;
+  window.addProduct = async function () {
+    const name = byId("pname")?.value.trim() || "";
+    const price = Number(byId("pprice")?.value);
+    const oldPriceRaw = byId("pold")?.value.trim() || "";
+    const oldPrice = oldPriceRaw ? Number(oldPriceRaw) : null;
+    const stock = Number(byId("pstock")?.value ?? 10);
+    const category = byId("pcat")?.value || "Electronics";
+    const description = byId("pdesc")?.value.trim() || "Smart choice";
+    const imageUrl = byId("pimage")?.value.trim() || "";
+    const s = getSession();
+    if (!s || !s.access_token) { alert("Admin session expire ho gaya. Dobara login karein."); return; }
+    if (!name || !Number.isFinite(price) || price <= 0) { alert("Product name aur valid price bharein."); return; }
+    if (!Number.isInteger(stock) || stock < 0) { alert("Opening stock 0 ya usse bada poora number hona chahiye."); return; }
+    if (oldPrice !== null && (!Number.isFinite(oldPrice) || oldPrice < price)) { alert("Old price current price se kam nahi ho sakta."); return; }
+    if (imageUrl && !/^https:\/\//i.test(imageUrl)) { alert("Image URL https:// se shuru hona chahiye."); return; }
+    try {
+      await authRequest("/rest/v1/products", {
+        name, category, price, old_price: oldPrice, description,
+        image_url: imageUrl || null, stock, is_active: true
+      }, "POST", s.access_token);
+      ["pname","pprice","pold","pemoji","pimage","pdesc"].forEach((id) => { if (byId(id)) byId(id).value = ""; });
+      if (byId("pstock")) byId("pstock").value = "10";
+      await loadInventoryProducts();
+      alert("Product database mein add ho gaya.");
+    } catch (error) {
+      alert("Product add nahi hua: " + (error.message || "Unknown error"));
+    }
+  };
+
+  const priorAddCart = window.addCart;
+  window.addCart = function (id) {
+    const p = products.find((item) => String(item.id) === String(id));
+    if (!p) { alert("Product available nahi hai."); return; }
+    const stock = Number(p.stock);
+    if (Number.isFinite(stock) && stock <= 0) { alert("Yeh product abhi out of stock hai."); return; }
+    if (Number.isFinite(stock) && (cart[id] || 0) >= stock) {
+      alert("Stock limit reached. Available quantity: " + stock);
+      return;
+    }
+    if (typeof priorAddCart === "function") priorAddCart(id);
+  };
+
+  const priorRenderProducts = window.renderProducts;
+  if (typeof priorRenderProducts === "function") {
+    window.renderProducts = function () {
+      priorRenderProducts();
+      document.querySelectorAll("#products .card").forEach((card) => {
+        const title = card.querySelector("h3")?.textContent || "";
+        const p = products.find((item) => item.name === title);
+        if (!p) return;
+        const details = card.querySelector(".details");
+        if (!details || details.querySelector(".sck-stock-label")) return;
+        const label = document.createElement("div");
+        label.className = "sck-stock-label";
+        const stock = Number(p.stock ?? 0);
+        label.textContent = stock <= 0 ? "Out of stock" : stock <= 5 ? "Only " + stock + " left" : "In stock";
+        label.style.cssText = "font-size:11px;font-weight:750;margin:6px 0;color:" + (stock <= 5 ? "#a16207" : "#087b43");
+        const price = details.querySelector(".price");
+        if (price) price.before(label);
+        const add = details.querySelector(".add");
+        if (add && stock <= 0) { add.disabled = true; add.textContent = "Out of stock"; }
+      });
+    };
+  }
+
+  const style = document.createElement("style");
+  style.textContent = ".sck-stock-label{letter-spacing:.1px}.adminGrid{grid-template-columns:repeat(auto-fit,minmax(120px,1fr))}.adminItem{flex-wrap:wrap}.adminItem>span:last-child{display:flex;flex-wrap:wrap;gap:5px;justify-content:flex-end}@media(max-width:600px){.adminItem>span:last-child{justify-content:flex-start}.adminGrid{grid-template-columns:repeat(2,minmax(0,1fr))}}";
+  document.head.appendChild(style);
+
+  const originalLoad = window.loadSupabaseProducts;
+  window.loadSupabaseProducts = async function () {
+    try { return await loadInventoryProducts(); }
+    catch (error) {
+      console.error(error);
+      if (typeof originalLoad === "function") {
+        alert("Inventory data load nahi hua: " + (error.message || "Unknown error"));
+      }
+    }
+  };
+
+  function init() {
+    addInventoryField();
+    window.renderAdmin?.();
+    window.renderProducts?.();
+    setTimeout(addInventoryField, 700);
+    window.loadSupabaseProducts?.();
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);
+  else init();
+})();
