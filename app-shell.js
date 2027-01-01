@@ -57,12 +57,15 @@
     const session = getSession();
     const adminButton = $("adminHeaderBtn");
     const accountButton = $("accountHeaderBtn");
-    if (adminButton) adminButton.style.display = "none";
+    if (adminButton) { adminButton.style.display = "none"; adminButton.setAttribute("aria-hidden", "true"); }
+    const adminPanel = $("adminPanel");
+    if (adminPanel) adminPanel.style.display = "none";
     isAdmin = false;
 
     if (!session) {
       if (accountButton) accountButton.textContent = "Login / Account";
       updateAccountSummary(null, false);
+      updateBottomAccount(null);
       return;
     }
 
@@ -77,6 +80,7 @@
       if (/session expire|refresh/i.test(String(error?.message || error))) {
         updateAccountSummary(null, false, "Login session expire ho gaya. Dobara login karein.");
         if (accountButton) accountButton.textContent = "Login / Account";
+        updateBottomAccount(null);
         return;
       }
       validUser = false;
@@ -85,6 +89,7 @@
     if (!validUser) {
       updateAccountSummary(null, false, "Login verify nahi ho paaya. Dobara login karein.");
       if (accountButton) accountButton.textContent = "Login / Account";
+      updateBottomAccount(null);
       return;
     }
 
@@ -98,7 +103,7 @@
       isAdmin = false;
     }
     if (run !== accountSyncRun) return;
-    if (adminButton) adminButton.style.display = isAdmin ? "" : "none";
+    if (adminButton) { adminButton.style.display = isAdmin ? "" : "none"; adminButton.setAttribute("aria-hidden", isAdmin ? "false" : "true"); }
     updateAccountSummary(session, isAdmin);
     updateBottomAccount(session);
   }
