@@ -16,15 +16,19 @@ async function inspectPage(page, name) {
   const pageErrors = [];
   const consoleErrors = [];
   const assetFailures = [];
+  const httpFailures = [];
   page.on("pageerror", error => pageErrors.push(error.message));
   page.on("console", message => {
     if (message.type() === "error") consoleErrors.push(message.text());
   });
   page.on("response", response => {
     const url = response.url();
-    if (response.status() >= 400 &&
-        (url.includes("github.io/smart-cheap-kart/") || /\.(js|css)(\?|$)/i.test(url))) {
-      assetFailures.push({ status: response.status(), url });
+    if (response.status() >= 400) {
+      const failure = { status: response.status(), url, resourceType: response.request().resourceType() };
+      httpFailures.push(failure);
+      if (url.includes("github.io/smart-cheap-kart/") || /\.(js|css)(\?|$)/i.test(url)) {
+        assetFailures.push(failure);
+      }
     }
   });
 
@@ -134,7 +138,12 @@ async function inspectPage(page, name) {
     name + ": footer is hidden behind fixed bottom navigation (" + JSON.stringify(footer) + ")");
 
   await page.screenshot({
-    path: path.join(artifactDir, name + "-full.png"),
+    path: path.join(artifactDir, name + "-top-viewport.png"),
+    fullPage: false,
+    animations: "disabled"
+  });
+  await page.screenshot({
+    path: path.join(artifactDir, name + "-full-page.png"),
     fullPage: true,
     animations: "disabled"
   });
@@ -153,6 +162,7 @@ async function inspectPage(page, name) {
     pageErrors,
     consoleErrors,
     assetFailures,
+    httpFailures,
     assertionFailures
   };
   fs.writeFileSync(path.join(artifactDir, name + "-report.json"), JSON.stringify(output, null, 2));
