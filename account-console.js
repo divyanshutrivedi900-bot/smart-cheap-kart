@@ -1,0 +1,380 @@
+(() => {
+  "use strict";
+  const $ = (id) => document.getElementById(id);
+  const esc = (value) => String(value ?? "").replace(/[&<>"']/g, (c) => ({
+    "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
+  }[c]));
+  const money = (value) => "₹" + Number(value || 0).toLocaleString("en-IN");
+  const getSession = () => {
+    try {
+      const s = JSON.parse(localStorage.getItem("sck_auth_session") || "null");
+      return s && s.access_token && s.user && s.user.id ? s : null;
+    } catch (_) { return null; }
+  };
+  let profileExists = false;
+  let profileLoading = false;
+  let roleCheckRunning = false;
+  let roleCheckedFor = "";
+  let isAdmin = false;
+
+  function mountAccount() {
+    const panel = $("accountPanel");
+    if (!panel || panel.dataset.sckAccountConsole === "1") return;
+    panel.dataset.sckAccountConsole = "1";
+    panel.innerHTML = `
+      <div class="sck-ac-head">
+        <div><small>SMART CHEAP KART</small><h2>My Account</h2><p id="sckAcSubtitle">Manage your profile, orders and preferences.</p></div>
+        <button type="button" class="sck-ac-close" id="sckAcClose" aria-label="Close account">✕</button>
+      </div>
+
+      <section class="sck-ac-welcome" id="sckAcWelcome">
+        <div class="sck-ac-avatar">👤</div>
+        <div class="sck-ac-welcome-copy"><small id="sckAcGreeting">Welcome</small><b id="sckAcEmail">Login to your account</b><span id="sckAcRole">Customer account</span></div>
+        <span class="sck-ac-verified" id="sckAcVerified">✓</span>
+      </section>
+
+      <section class="sck-ac-auth" id="sckAcAuth">
+        <h3>Login or create an account</h3>
+        <p>Use your email and password to access your orders and saved details.</p>
+        <label class="sck-ac-field">Email address<input id="authEmail" type="email" autocomplete="username" placeholder="you@example.com"></label>
+        <label class="sck-ac-field">Password<div class="sck-ac-password"><input id="authPassword" type="password" autocomplete="current-password" minlength="8" placeholder="At least 8 characters"><button type="button" id="sckAcShowPassword">Show</button></div></label>
+        <div class="sck-ac-auth-actions">
+          <button type="button" class="sck-ac-primary" id="sckAcLogin">Login</button>
+          <button type="button" class="sck-ac-secondary" id="sckAcSignup">Create account</button>
+        </div>
+        <button type="button" class="sck-ac-link" id="sckAcForgot">Forgot password?</button>
+        <div id="authStatus" class="sck-ac-status" role="status" aria-live="polite"></div>
+      </section>
+
+      <section class="sck-ac-member" id="sckAcMember" hidden>
+        <div class="sck-ac-shortcuts">
+          <button type="button" id="sckAcOrdersShortcut"><span>▣</span><b>My Orders</b><small>Track your purchases</small></button>
+          <button type="button" id="sckAcWishlistShortcut"><span>♡</span><b>Wishlist</b><small id="sckAcWishlistCount">0 saved items</small></button>
+        </div>
+
+        <section class="sck-ac-section">
+          <div class="sck-ac-section-head"><div><h3>Profile details</h3><p>Your saved customer information</p></div><span class="sck-ac-icon">♙</span></div>
+          <label class="sck-ac-field">Full name<input id="sckProfileFullName" type="text" autocomplete="name" maxlength="100" placeholder="Enter your full name"></label>
+          <label class="sck-ac-field">Phone number<input id="sckProfilePhone" type="tel" inputmode="tel" autocomplete="tel" maxlength="18" placeholder="10-digit mobile number"></label>
+          <label class="sck-ac-field">Delivery address<textarea id="sckProfileAddress" rows="3" maxlength="500" autocomplete="street-address" placeholder="House no., area, city, state and PIN code"></textarea></label>
+          <div class="sck-ac-profile-actions"><button type="button" class="sck-ac-primary" id="sckSaveProfile">Save profile</button><span id="sckProfileStatus" role="status"></span></div>
+        </section>
+
+        <section class="sck-ac-section">
+          <div class="sck-ac-section-head"><div><h3>Recent orders</h3><p>Latest orders placed using this account</p></div><span class="sck-ac-icon">📦</span></div>
+          <div id="sckAcOrderList" class="sck-ac-order-list"><p class="sck-ac-muted">Orders load when you open Account.</p></div>
+          <button type="button" class="sck-ac-secondary sck-ac-full" id="sckAcRefreshOrders">Refresh orders</button>
+        </section>
+
+        <section class="sck-ac-section">
+          <div class="sck-ac-section-head"><div><h3>Saved items</h3><p>Products you have added to your wishlist</p></div><span class="sck-ac-icon">♡</span></div>
+          <div id="sckAcWishlistList" class="sck-ac-muted">Your saved products will appear here.</div>
+        </section>
+
+        <section class="sck-ac-section sck-ac-admin" id="sckAcAdmin" hidden>
+          <div class="sck-ac-admin-icon">🛡️</div>
+          <div class="sck-ac-admin-copy"><b>Admin Center</b><span>Products, inventory and customer orders</span></div>
+          <button type="button" id="sckAcOpenAdmin">Open Admin Dashboard</button>
+        </section>
+
+        <section class="sck-ac-section sck-ac-privacy">
+          <div class="sck-ac-section-head"><div><h3>Account & security</h3><p>Your account access is protected by Supabase login.</p></div><span class="sck-ac-icon">🔒</span></div>
+          <div class="sck-ac-security-row"><span>Signed in as</span><b id="sckAcSignedInEmail"></b></div>
+          <button type="button" class="sck-ac-logout" id="logoutButton">Log out</button>
+        </section>
+      </section>
+    `;
+
+    $("sckAcClose").addEventListener("click", () => {
+      if (typeof window.toggleAccount === "function") window.toggleAccount();
+      else panel.style.display = "none";
+    });
+    $("sckAcShowPassword").addEventListener("click", () => {
+      const input = $("authPassword");
+      const show = input.type === "password";
+      input.type = show ? "text" : "password";
+      $("sckAcShowPassword").textContent = show ? "Hide" : "Show";
+    });
+    $("sckAcLogin").addEventListener("click", () => window.signIn?.());
+    $("sckAcSignup").addEventListener("click", () => window.signUp?.());
+    $("sckAcForgot").addEventListener("click", () => window.resetPassword?.());
+    $("logoutButton").addEventListener("click", () => window.signOut?.());
+    $("sckSaveProfile").addEventListener("click", saveProfile);
+    $("sckAcOrdersShortcut").addEventListener("click", () => {
+      $("sckAcOrderList")?.scrollIntoView({behavior:"smooth",block:"center"});
+      loadOrders();
+    });
+    $("sckAcWishlistShortcut").addEventListener("click", () => {
+      $("sckAcWishlistList")?.scrollIntoView({behavior:"smooth",block:"center"});
+      renderWishlist();
+    });
+    $("sckAcRefreshOrders").addEventListener("click", loadOrders);
+    $("sckAcOpenAdmin").addEventListener("click", () => {
+      if (!isAdmin) {
+        alert("Admin access verify nahi hua. Sirf authorized admin account allowed hai.");
+        return;
+      }
+      window.toggleAdmin?.();
+    });
+  }
+
+  function installStyles() {
+    if ($("sckAccountConsoleStyles")) return;
+    const style = document.createElement("style");
+    style.id = "sckAccountConsoleStyles";
+    style.textContent = `
+      #accountPanel{padding:0!important;overflow:hidden;border-radius:18px}
+      .sck-ac-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:20px 18px 15px;background:linear-gradient(110deg,#f1f4ff,#fff6ea);border-bottom:1px solid #eceef4}
+      .sck-ac-head>div{min-width:0}.sck-ac-head small{font-size:9px;letter-spacing:1.2px;font-weight:900;color:#6f7790}
+      .sck-ac-head h2{margin:5px 0;font-size:25px;line-height:1.2;color:#20243a}.sck-ac-head p{margin:0;color:#747b8d;font-size:12px;line-height:1.4}
+      .sck-ac-close{width:37px;height:37px;flex:0 0 37px;border:1px solid #e2e5ee;border-radius:50%;background:#fff;color:#313750;font-size:17px}
+      .sck-ac-welcome{display:flex;align-items:center;gap:12px;margin:14px 16px;padding:13px;border:1px solid #e7eaf2;border-radius:14px;background:#fff}
+      .sck-ac-avatar{width:47px;height:47px;flex:0 0 47px;display:grid;place-items:center;border-radius:50%;background:#edf1ff;font-size:24px}
+      .sck-ac-welcome-copy{display:grid;gap:3px;min-width:0;flex:1}
+      .sck-ac-welcome-copy small{font-size:12px;color:#72798b;font-weight:650}
+      .sck-ac-welcome-copy b{font-size:14px;color:#22263a;overflow-wrap:anywhere;line-height:1.3}
+      .sck-ac-welcome-copy span{font-size:10px;color:#087b43}
+      .sck-ac-verified{display:none;width:23px;height:23px;place-items:center;border-radius:50%;background:#e7f7ee;color:#087b43;font-weight:900}
+      .sck-ac-auth{padding:8px 17px 18px}
+      .sck-ac-auth h3,.sck-ac-section h3{margin:0;color:#22263a;font-size:16px}
+      .sck-ac-auth>p,.sck-ac-section-head p{margin:4px 0 12px;color:#7a8191;font-size:11px;line-height:1.4}
+      .sck-ac-field{display:grid;gap:6px;margin:11px 0;color:#4d5568;font-size:12px;font-weight:700}
+      .sck-ac-field input,.sck-ac-field textarea{width:100%;min-width:0;border:1px solid #dfe3ed;border-radius:10px;padding:12px;background:#fff;color:#23283c;font:inherit;font-size:13px;font-weight:450;outline:none}
+      .sck-ac-field input:focus,.sck-ac-field textarea:focus{border-color:#6256d8;box-shadow:0 0 0 3px #6256d81a}
+      .sck-ac-field textarea{resize:vertical;line-height:1.45}
+      .sck-ac-password{display:flex;align-items:center;gap:7px}.sck-ac-password input{flex:1;min-width:0}
+      .sck-ac-password button,.sck-ac-link{border:0;background:transparent;color:#5445c7;font-size:11px;font-weight:800;padding:6px}
+      .sck-ac-auth-actions{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:13px}
+      .sck-ac-primary,.sck-ac-secondary{min-height:42px;border:0;border-radius:10px;padding:10px 12px;font-size:12px;font-weight:800}
+      .sck-ac-primary{background:linear-gradient(100deg,#24264d,#5948d8);color:white}
+      .sck-ac-secondary{background:#f0efff;color:#5144bd;border:1px solid #e5e2ff}
+      .sck-ac-link{margin-top:7px;padding-left:1px}
+      .sck-ac-status{display:none;margin-top:10px;padding:10px;border-radius:9px;background:#fff6e8;color:#815b19;font-size:11px;line-height:1.45;overflow-wrap:anywhere}
+      .sck-ac-member{padding:0 16px 18px}.sck-ac-member[hidden],.sck-ac-admin[hidden],.sck-ac-auth[hidden]{display:none!important}
+      .sck-ac-shortcuts{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:14px 0}
+      .sck-ac-shortcuts button{display:grid;grid-template-columns:35px 1fr;grid-template-rows:auto auto;align-items:center;column-gap:8px;text-align:left;padding:12px 10px;border:1px solid #e5e8ef;border-radius:12px;background:#fff;color:#30364a}
+      .sck-ac-shortcuts button>span{grid-row:1/3;display:grid;place-items:center;width:34px;height:34px;border-radius:10px;background:#edf2ff;color:#2661bb;font-size:21px}
+      .sck-ac-shortcuts button b{font-size:12px}.sck-ac-shortcuts button small{font-size:10px;color:#858b99;margin-top:2px}
+      .sck-ac-section{margin:12px 0;padding:14px;border:1px solid #e8eaf1;border-radius:14px;background:#fff}
+      .sck-ac-section-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}
+      .sck-ac-section-head>div{min-width:0}.sck-ac-section-head p{margin-bottom:0}
+      .sck-ac-icon{width:34px;height:34px;flex:0 0 34px;display:grid;place-items:center;border-radius:10px;background:#eff3ff;color:#315fbb;font-size:18px}
+      .sck-ac-profile-actions{display:flex;align-items:center;gap:9px;flex-wrap:wrap;margin-top:12px}
+      .sck-ac-profile-actions button{min-width:125px}.sck-ac-profile-actions span{font-size:11px;color:#6b7485;line-height:1.4}
+      .sck-ac-order-list{display:grid;gap:8px}
+      .sck-ac-order{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px;border:1px solid #eef0f5;border-radius:10px}
+      .sck-ac-order>div:first-child{display:grid;gap:3px;min-width:0}.sck-ac-order b{font-size:11px;overflow-wrap:anywhere}.sck-ac-order small{font-size:10px;color:#818897}
+      .sck-ac-order>div:last-child{text-align:right;flex:0 0 auto}.sck-ac-order strong{font-size:12px}.sck-ac-order em{display:block;color:#087b43;font-size:10px;font-style:normal;font-weight:800}
+      .sck-ac-muted{font-size:11px;color:#7d8492;line-height:1.5;overflow-wrap:anywhere}
+      .sck-ac-full{width:100%;margin-top:10px}
+      .sck-ac-admin{display:flex;align-items:center;gap:10px;border-color:#ddd8ff;background:linear-gradient(100deg,#f5f3ff,#fff)}
+      .sck-ac-admin-icon{width:39px;height:39px;flex:0 0 39px;display:grid;place-items:center;border-radius:12px;background:#eae6ff;font-size:21px}
+      .sck-ac-admin-copy{display:grid;gap:3px;min-width:0;flex:1}.sck-ac-admin-copy b{font-size:13px;color:#342b75}.sck-ac-admin-copy span{font-size:10px;color:#7b7896}
+      .sck-ac-admin button{border:0;border-radius:9px;background:#30295e;color:#fff;padding:10px;font-size:10px;font-weight:800;white-space:nowrap}
+      .sck-ac-security-row{display:flex;justify-content:space-between;gap:8px;padding:9px 0;color:#7b8290;font-size:11px;border-bottom:1px solid #f0f1f5}
+      .sck-ac-security-row b{color:#33394c;overflow-wrap:anywhere;text-align:right}
+      .sck-ac-logout{width:100%;margin-top:12px;padding:11px;border:1px solid #f0c9cd;border-radius:10px;background:#fff7f7;color:#b42f3d;font-weight:850;font-size:12px}
+      @media(max-width:430px){.sck-ac-head{padding:17px 14px 13px}.sck-ac-head h2{font-size:22px}.sck-ac-member{padding:0 12px 15px}.sck-ac-welcome{margin:12px}.sck-ac-admin{flex-wrap:wrap}.sck-ac-admin button{margin-left:49px}}
+    `;
+    document.head.appendChild(style);
+  }
+
+  async function verifyAdmin(session) {
+    if (!session) return false;
+    if (window.__SCK_IS_ADMIN === true) return true;
+    if (window.__SCK_IS_ADMIN === false && roleCheckedFor === session.user.id) return false;
+    if (roleCheckRunning) return isAdmin;
+    roleCheckRunning = true;
+    roleCheckedFor = session.user.id;
+    try {
+      const rows = await window.authRequest(
+        "/rest/v1/admin_users?user_id=eq." + encodeURIComponent(session.user.id) + "&select=user_id",
+        null, "GET", session.access_token
+      );
+      isAdmin = Array.isArray(rows) && rows.some(row => String(row.user_id) === String(session.user.id));
+      window.__SCK_IS_ADMIN = isAdmin;
+    } catch (_) {
+      isAdmin = false;
+      window.__SCK_IS_ADMIN = false;
+    } finally {
+      roleCheckRunning = false;
+    }
+    $("sckAcAdmin").hidden = !isAdmin;
+    return isAdmin;
+  }
+
+  async function loadProfile() {
+    const session = getSession();
+    if (!session || profileLoading) return;
+    profileLoading = true;
+    const status = $("sckProfileStatus");
+    if (status) status.textContent = "Loading saved profile…";
+    try {
+      const rows = await window.authRequest(
+        "/rest/v1/customer_profiles?id=eq." + encodeURIComponent(session.user.id) + "&select=id,full_name,phone,address,created_at&limit=1",
+        null, "GET", session.access_token
+      );
+      const row = Array.isArray(rows) ? rows[0] : null;
+      profileExists = Boolean(row);
+      $("sckProfileFullName").value = row?.full_name || "";
+      $("sckProfilePhone").value = row?.phone || "";
+      $("sckProfileAddress").value = row?.address || "";
+      if (status) status.textContent = row ? "Profile loaded from your account." : "Profile not saved yet. Add your details and save.";
+    } catch (error) {
+      if (status) status.textContent = "Profile load failed: " + (error.message || "Please retry.");
+    } finally {
+      profileLoading = false;
+    }
+  }
+
+  async function saveProfile() {
+    const session = getSession();
+    if (!session) return;
+    const fullName = $("sckProfileFullName").value.trim();
+    const phone = $("sckProfilePhone").value.trim();
+    const address = $("sckProfileAddress").value.trim();
+    const digits = phone.replace(/\D/g, "");
+    const status = $("sckProfileStatus");
+    const button = $("sckSaveProfile");
+    if (fullName.length < 2) { status.textContent = "Please enter your full name."; return; }
+    if (phone && (digits.length < 10 || digits.length > 13)) { status.textContent = "Enter a valid phone number with 10–13 digits."; return; }
+    if (address.length > 500) { status.textContent = "Address is too long."; return; }
+    button.disabled = true;
+    button.textContent = "Saving…";
+    status.textContent = "Saving your profile securely…";
+    try {
+      const data = { id: session.user.id, full_name: fullName, phone: phone || null, address: address || null };
+      if (profileExists) {
+        await window.authRequest(
+          "/rest/v1/customer_profiles?id=eq." + encodeURIComponent(session.user.id),
+          data, "PATCH", session.access_token
+        );
+      } else {
+        await window.authRequest("/rest/v1/customer_profiles", data, "POST", session.access_token);
+        profileExists = true;
+      }
+      status.textContent = "Profile saved successfully.";
+      $("sckAcGreeting").textContent = "Hey, " + fullName.split(/\s+/)[0];
+    } catch (error) {
+      status.textContent = "Profile save failed: " + (error.message || "Please try again.");
+    } finally {
+      button.disabled = false;
+      button.textContent = "Save profile";
+    }
+  }
+
+  async function loadOrders() {
+    const session = getSession();
+    const target = $("sckAcOrderList");
+    if (!session || !target) return;
+    target.innerHTML = '<p class="sck-ac-muted">Loading your orders…</p>';
+    try {
+      const rows = await window.authRequest(
+        "/rest/v1/orders?select=id,created_at,total_amount,status&order=created_at.desc&limit=5",
+        null, "GET", session.access_token
+      );
+      if (!Array.isArray(rows) || rows.length === 0) {
+        target.innerHTML = '<p class="sck-ac-muted">No orders found for this account yet.</p>';
+        return;
+      }
+      target.innerHTML = rows.map(order => {
+        const date = order.created_at ? new Date(order.created_at).toLocaleDateString("en-IN") : "Date unavailable";
+        return '<article class="sck-ac-order"><div><b>Order #' + esc(String(order.id).slice(0, 8).toUpperCase()) + '</b><small>' + esc(date) + '</small></div><div><strong>' + money(order.total_amount) + '</strong><em>' + esc(order.status || "Pending") + '</em></div></article>';
+      }).join("");
+    } catch (error) {
+      target.innerHTML = '<p class="sck-ac-muted">Orders could not load: ' + esc(error.message || "Please retry.") + '</p>';
+    }
+  }
+
+  function renderWishlist() {
+    let ids = [];
+    try { ids = JSON.parse(localStorage.getItem("sck_wishlist") || "[]"); } catch (_) {}
+    if (!Array.isArray(ids)) ids = [];
+    const count = $("sckAcWishlistCount");
+    if (count) count.textContent = ids.length + " saved items";
+    const list = $("sckAcWishlistList");
+    if (!list) return;
+    const allProducts = typeof products !== "undefined" ? products : [];
+    const names = ids.map(id => allProducts.find(p => String(p.id) === String(id))?.name || "Saved product");
+    list.textContent = names.length ? names.join(" · ") : "Your wishlist is empty. Save products using the heart button.";
+  }
+
+  async function renderAccount() {
+    const session = getSession();
+    const loggedIn = Boolean(session);
+    $("sckAcAuth").hidden = loggedIn;
+    $("sckAcMember").hidden = !loggedIn;
+    $("sckAcWelcome").hidden = !loggedIn;
+    if (!loggedIn) {
+      $("sckAcGreeting").textContent = "Welcome";
+      $("sckAcEmail").textContent = "Login to your account";
+      $("sckAcRole").textContent = "Customer account";
+      $("sckAcVerified").style.display = "none";
+      isAdmin = false;
+      $("sckAcAdmin").hidden = true;
+      const status = $("authStatus");
+      if (status && status.textContent) status.style.display = "block";
+      return;
+    }
+    const email = session.user.email || "Customer";
+    $("sckAcEmail").textContent = email;
+    $("sckAcSignedInEmail").textContent = email;
+    $("sckAcRole").textContent = "Customer account";
+    $("sckAcGreeting").textContent = "Welcome back";
+    $("sckAcVerified").style.display = "grid";
+    $("sckAcVerified").textContent = "✓";
+    $("authUserLabel").textContent = email;
+    $("logoutButton").style.display = "block";
+    renderWishlist();
+    await verifyAdmin(session);
+    if (isAdmin) {
+      $("sckAcRole").textContent = "Customer account · Administrator";
+      $("sckAcAdmin").hidden = false;
+    }
+    await Promise.all([loadProfile(),loadOrders()]);
+  }
+
+  function bindAuthRefresh() {
+    for (const name of ["signIn","signUp","signOut"]) {
+      const original = window[name];
+      if (typeof original !== "function" || original.__sckConsoleWrapped) continue;
+      const wrapped = async function(...args) {
+        const result = await original.apply(this,args);
+        await renderAccount();
+        return result;
+      };
+      wrapped.__sckConsoleWrapped = true;
+      window[name] = wrapped;
+    }
+    const originalToggle = window.toggleAccount;
+    if (typeof originalToggle === "function" && !originalToggle.__sckConsoleToggle) {
+      const wrappedToggle = function(...args) {
+        const result = originalToggle.apply(this,args);
+        renderAccount();
+        return result;
+      };
+      wrappedToggle.__sckConsoleToggle = true;
+      window.toggleAccount = wrappedToggle;
+    }
+    document.addEventListener("sck:role-updated", (event) => {
+      isAdmin = Boolean(event.detail?.isAdmin);
+      if ($("sckAcAdmin")) $("sckAcAdmin").hidden = !isAdmin;
+    });
+    document.addEventListener("sck:session-cleared", renderAccount);
+  }
+
+  function init() {
+    installStyles();
+    mountAccount();
+    bindAuthRefresh();
+    renderAccount();
+    // Admin access is checked by the app shell after login; this also covers a tab restored from cache.
+    window.addEventListener("focus", renderAccount);
+    window.addEventListener("storage", (event) => {
+      if (event.key === "sck_auth_session") renderAccount();
+      if (event.key === "sck_wishlist") renderWishlist();
+    });
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);
+  else init();
+})();
