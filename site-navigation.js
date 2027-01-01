@@ -11,37 +11,36 @@
       page.id = id;
       page.className = "sck-page";
       page.setAttribute("aria-label", title);
-      const wrap = document.querySelector("main.wrap");
-      wrap.appendChild(page);
+      $("main")?.appendChild(page);
     }
     return page;
   }
 
-  function moveSupportContent() {
-    const support = $("sckViewSupport");
-    if (!support) return;
+  function addPageIntro(page, id, title, subtitle, backTarget) {
+    if (!page || $(id)) return;
+    const head = document.createElement("div");
+    head.id = id;
+    head.className = "sck-page-heading";
+    const back = document.createElement("button");
+    back.type = "button";
+    back.className = "sck-page-back";
+    back.textContent = backTarget === "account" ? "← Back to Account" : "← Continue shopping";
+    back.addEventListener("click", () => navigate(backTarget));
+    const copy = document.createElement("div");
+    copy.innerHTML = "<h2>" + title + "</h2><p>" + subtitle + "</p>";
+    head.append(back, copy);
+    page.prepend(head);
+  }
+
+  function moveSupportContent(page) {
+    if (!page) return;
     const payment = $("paymentInfo");
     const help = $("sckHelp");
-    if (payment && payment.parentElement !== support) support.appendChild(payment);
-    if (help && help.parentElement !== support) support.appendChild(help);
+    if (payment && payment.parentElement !== page) page.appendChild(payment);
+    if (help && help.parentElement !== page) page.appendChild(help);
     const oldNav = $("sckNav");
     if (oldNav) oldNav.style.display = "none";
-    if (payment && help && !$("sckSupportIntro")) {
-      const intro = document.createElement("div");
-      intro.id = "sckSupportIntro";
-      intro.className = "sck-page-intro";
-      intro.innerHTML = "<h2>Customer Support</h2><p>Order help, product questions and payment information in one place.</p>";
-      support.prepend(intro);
-    }
-    if (payment && help && !$("sckSupportBack")) {
-      const back = document.createElement("button");
-      back.id = "sckSupportBack";
-      back.type = "button";
-      back.className = "sck-page-back";
-      back.textContent = "← Back to shopping";
-      back.addEventListener("click", () => navigate("home"));
-      support.appendChild(back);
-    }
+    if (payment && help) addPageIntro(page, "sckSupportIntro", "Customer Support", "Help with orders, products and payment options.", "home");
   }
 
   function mountPages() {
@@ -52,6 +51,9 @@
     const cart = makePage("sckViewCart", "Cart");
     const admin = makePage("sckViewAdmin", "Admin dashboard");
     const support = makePage("sckViewSupport", "Customer support");
+    const orders = makePage("sckViewOrders", "My orders");
+    const wishlist = makePage("sckViewWishlist", "Wishlist");
+    const offers = makePage("sckViewOffers", "Offers");
 
     const hero = document.querySelector(".hero");
     const rail = $("sckCategoryRail");
@@ -74,6 +76,14 @@
     if (cartPanel && cartPanel.parentElement !== cart) cart.appendChild(cartPanel);
     if (adminPanel && adminPanel.parentElement !== admin) admin.appendChild(adminPanel);
 
+    const orderSection = $("sckAcOrderList")?.closest(".sck-ac-section");
+    if (orderSection && orderSection.parentElement !== orders) orders.appendChild(orderSection);
+    const wishlistSection = $("sckAcWishlistList")?.closest(".sck-ac-section");
+    if (wishlistSection && wishlistSection.parentElement !== wishlist) wishlist.appendChild(wishlistSection);
+
+    addPageIntro(orders, "sckOrdersIntro", "My Orders", "Track your recent purchases and order status.", "account");
+    addPageIntro(wishlist, "sckWishlistIntro", "My Wishlist", "Products saved for later.", "account");
+
     if (!$("sckHomeSupportLink") && trust) {
       const link = document.createElement("button");
       link.id = "sckHomeSupportLink";
@@ -83,12 +93,51 @@
       link.addEventListener("click", () => navigate("support"));
       trust.insertAdjacentElement("afterend", link);
     }
-    moveSupportContent();
+
+    if (!offers.querySelector("#sckOffersGrid")) {
+      const heading = document.createElement("div");
+      heading.className = "sck-offers-heading";
+      heading.innerHTML = "<small>SMART CHEAP KART · DEALS</small><h2>Offers worth checking</h2><p>Browse products with a listed discount. Prices are taken from the store catalogue.</p>";
+      const grid = document.createElement("div");
+      grid.id = "sckOffersGrid";
+      grid.className = "sck-offers-grid";
+      offers.append(heading, grid);
+    }
+
+    moveSupportContent(support);
     mounted = true;
   }
 
+  function renderOffers() {
+    const grid = $("sckOffersGrid");
+    if (!grid) return;
+    const all = typeof products !== "undefined" && Array.isArray(products) ? products : [];
+    const deals = all.filter(p => Number(p.old) > Number(p.price) && Number(p.old) > 0);
+    if (!deals.length) {
+      grid.innerHTML = '<div class="sck-offers-empty"><span>％</span><b>Offers are being updated</b><small>Check the catalogue again soon. No product discount is currently listed.</small><button type="button" id="sckOfferBrowse">Browse all products</button></div>';
+      $("sckOfferBrowse")?.addEventListener("click", () => navigate("categories"));
+      return;
+    }
+    grid.innerHTML = deals.map(p => {
+      const off = Math.round((Number(p.old) - Number(p.price)) * 100 / Number(p.old));
+      const image = String(p.image_url || "");
+      const media = image.startsWith("https://") || image.startsWith("http://")
+        ? '<img src="' + escText(image) + '" alt="' + escText(p.name) + '" loading="lazy">'
+        : '<span>' + escText(p.emoji || "🛍️") + '</span>';
+      return '<article class="sck-offer-card" data-id="' + escText(p.id) + '"><div class="sck-offer-photo">' + media + '<i>' + off + '% OFF</i></div><div class="sck-offer-details"><b>' + escText(p.name) + '</b><strong>₹' + Number(p.price).toLocaleString("en-IN") + ' <del>₹' + Number(p.old).toLocaleString("en-IN") + '</del></strong><small>' + escText(p.cat || "Shopping") + '</small><button type="button" data-offer-add>Add to cart</button></div></article>';
+    }).join("");
+    grid.querySelectorAll("[data-offer-add]").forEach(button => {
+      button.addEventListener("click", () => {
+        const id = button.closest("[data-id]")?.dataset.id;
+        if (id) window.addCart?.(id);
+        button.textContent = "Added to cart";
+        button.disabled = true;
+      });
+    });
+  }
+
   function setBottomActive(tab) {
-    document.querySelectorAll("#sckMainBottomBar button[data-tab]").forEach((button) => {
+    document.querySelectorAll("#sckMainBottomBar button[data-tab]").forEach(button => {
       const active = button.dataset.tab === tab;
       button.classList.toggle("is-active", active);
       if (active) button.setAttribute("aria-current", "page");
@@ -101,20 +150,23 @@
     const map = {
       home: "sckViewHome",
       categories: "sckViewHome",
-      offers: "sckViewHome",
+      offers: "sckViewOffers",
       account: "sckViewAccount",
       cart: "sckViewCart",
       admin: "sckViewAdmin",
-      support: "sckViewSupport"
+      support: "sckViewSupport",
+      orders: "sckViewOrders",
+      wishlist: "sckViewWishlist"
     };
     const id = map[target] || map.home;
-    document.querySelectorAll(".sck-page").forEach((page) => {
-      page.classList.toggle("is-active", page.id === id);
-      page.setAttribute("aria-hidden", page.id === id ? "false" : "true");
+    document.querySelectorAll(".sck-page").forEach(page => {
+      const active = page.id === id;
+      page.classList.toggle("is-active", active);
+      page.setAttribute("aria-hidden", active ? "false" : "true");
     });
     currentPage = target;
-    document.body.classList.remove("sck-route-home","sck-route-account","sck-route-cart","sck-route-admin","sck-route-support");
-    const routeClass = target === "categories" || target === "offers" ? "home" : target;
+    document.body.classList.remove("sck-route-home","sck-route-account","sck-route-cart","sck-route-admin","sck-route-support","sck-route-orders","sck-route-wishlist","sck-route-offers");
+    const routeClass = target === "categories" ? "home" : target;
     document.body.classList.add("sck-route-" + routeClass);
 
     const accountPanel = $("accountPanel");
@@ -124,29 +176,28 @@
     if (cartPanel) cartPanel.style.display = target === "cart" ? "block" : "none";
     if (adminPanel) adminPanel.style.display = target === "admin" ? "block" : "none";
 
-    if (target === "admin") setBottomActive("account");
-    else if (target === "support") setBottomActive("");
-    else setBottomActive(target === "categories" || target === "offers" ? target : target);
+    const activeTab = (target === "orders" || target === "wishlist" || target === "admin") ? "account" :
+      (target === "support" ? "" : (target === "categories" ? "categories" : target));
+    setBottomActive(activeTab);
 
     if (target === "cart") window.updateCart?.();
     if (target === "account") window.sckRefreshAccount?.();
+    if (target === "orders") window.sckRefreshOrders?.();
+    if (target === "wishlist") window.sckRefreshWishlist?.();
+    if (target === "offers") renderOffers();
 
-    if (target === "categories" || target === "offers") {
+    if (target === "categories") {
       if (typeof window.setCat === "function") window.setCat("All");
       const search = $("search");
       if (search) { search.value = ""; window.renderProducts?.(); }
-      const heading = $("catalog")?.querySelectorAll(".section h2")?.[1];
-      if (heading) heading.textContent = target === "offers" ? "Special offers" : "All products";
+      window.setTimeout(() => $("catalog")?.scrollIntoView({behavior:"smooth",block:"start"}), 50);
     }
     if (target === "home") {
       const heading = $("catalog")?.querySelectorAll(".section h2")?.[1];
       if (heading) heading.textContent = "Popular products";
-    }
-
-    if (target === "categories" || target === "offers") {
-      window.setTimeout(() => $("catalog")?.scrollIntoView({behavior:"smooth",block:"start"}), 30);
-    } else {
-      window.scrollTo({ top: 0, behavior: "instant" });
+      window.scrollTo({top:0,behavior:"instant"});
+    } else if (target === "offers" || target === "account" || target === "cart" || target === "admin" || target === "support" || target === "orders" || target === "wishlist") {
+      window.scrollTo({top:0,behavior:"instant"});
     }
     window.dispatchEvent(new CustomEvent("sck:page-changed", {detail:{page:target}}));
   }
@@ -170,13 +221,16 @@
       ).join("");
       document.body.appendChild(nav);
     }
-    nav.addEventListener("click", (event) => {
-      const button = event.target.closest("button[data-tab]");
-      if (button) navigate(button.dataset.tab);
-    });
+    if (!nav.dataset.sckBound) {
+      nav.addEventListener("click", event => {
+        const button = event.target.closest("button[data-tab]");
+        if (button) navigate(button.dataset.tab);
+      });
+      nav.dataset.sckBound = "1";
+    }
     const cartCount = $("cartCount");
     if (cartCount && !cartCount.dataset.sckPageObserver) {
-      new MutationObserver(() => updateCartBadge()).observe(cartCount, {childList:true,subtree:true,characterData:true});
+      new MutationObserver(updateCartBadge).observe(cartCount, {childList:true,subtree:true,characterData:true});
       cartCount.dataset.sckPageObserver = "1";
     }
     updateCartBadge();
@@ -191,6 +245,10 @@
     }
   }
 
+  function escText(value) {
+    return String(value ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+  }
+
   function installStyles() {
     if ($("sckPageNavigationStyles")) return;
     const style = document.createElement("style");
@@ -203,13 +261,33 @@
       body.sck-route-account .head .search,
       body.sck-route-cart .head .search,
       body.sck-route-admin .head .search,
-      body.sck-route-support .head .search{display:none!important}
-      #sckViewAccount,#sckViewCart,#sckViewAdmin,#sckViewSupport{padding-top:2px}
+      body.sck-route-support .head .search,
+      body.sck-route-orders .head .search,
+      body.sck-route-wishlist .head .search{display:none!important}
+      body.sck-route-cart .head .bar>button.btn.dark{display:none!important}
+      #sckViewAccount,#sckViewCart,#sckViewAdmin,#sckViewSupport,#sckViewOrders,#sckViewWishlist{padding-top:2px}
       #sckViewAccount #accountPanel,#sckViewCart #cartPanel,#sckViewAdmin #adminPanel{display:block;margin:0;padding:17px}
-      .sck-page-intro{padding:18px 4px 8px}
-      .sck-page-intro h2{margin:0 0 6px;font-size:25px;color:#20243a}
-      .sck-page-intro p{margin:0;color:#747b8d;font-size:13px;line-height:1.5}
-      .sck-page-back{margin:14px 0 25px;border:1px solid #e2e5ed;border-radius:10px;background:#fff;color:#5144bd;padding:11px 15px;font-weight:800}
+      .sck-page-heading{padding:14px 3px 7px}
+      .sck-page-heading h2{margin:0 0 5px;font-size:24px;color:#20243a}
+      .sck-page-heading p{margin:0;color:#747b8d;font-size:13px;line-height:1.5}
+      .sck-page-back{margin:0 0 12px;border:1px solid #e2e5ed;border-radius:10px;background:#fff;color:#5144bd;padding:10px 14px;font-weight:800}
+      .sck-offers-heading{padding:17px 2px 12px}
+      .sck-offers-heading small{font-size:10px;color:#6759ca;font-weight:850;letter-spacing:1px}
+      .sck-offers-heading h2{margin:5px 0;font-size:25px;color:#20243a}
+      .sck-offers-heading p{margin:0;color:#747b8d;font-size:13px}
+      .sck-offers-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:12px 0 30px}
+      .sck-offer-card{overflow:hidden;border:1px solid #e8eaf1;border-radius:15px;background:#fff}
+      .sck-offer-photo{height:155px;position:relative;display:grid;place-items:center;background:#f0efff}
+      .sck-offer-photo img{width:100%;height:100%;object-fit:contain}
+      .sck-offer-photo>span{font-size:62px}
+      .sck-offer-photo i{position:absolute;left:8px;top:8px;border-radius:18px;background:#e8fff1;color:#087b43;padding:5px 8px;font-size:10px;font-style:normal;font-weight:850}
+      .sck-offer-details{display:grid;gap:7px;padding:11px}
+      .sck-offer-details>b{font-size:13px;line-height:1.3;min-height:34px}
+      .sck-offer-details strong{font-size:17px}.sck-offer-details del{font-size:11px;color:#969aa8;margin-left:4px}
+      .sck-offer-details small{font-size:11px;color:#7a8191}
+      .sck-offer-details button,.sck-offers-empty button{border:0;border-radius:9px;background:#22264c;color:#fff;padding:10px;font-weight:800;font-size:12px}
+      .sck-offers-empty{grid-column:1/-1;display:grid;justify-items:center;gap:9px;padding:35px 20px;border:1px dashed #d9dbea;border-radius:16px;background:#fff;text-align:center}
+      .sck-offers-empty>span{font-size:35px;color:#5b4ed0}.sck-offers-empty small{color:#7a8191;line-height:1.45}
       .sck-home-support{width:100%;display:flex;align-items:center;gap:11px;margin:4px 0 22px;padding:13px 15px;border:1px solid #e6e8f0;border-radius:14px;background:#fff;text-align:left;color:#2e3448}
       .sck-home-support>span:first-child{width:38px;height:38px;display:grid;place-items:center;border-radius:11px;background:#f0efff;font-size:20px}
       .sck-home-support>span:nth-child(2){display:grid;gap:3px;flex:1}
@@ -228,32 +306,33 @@
         .sck-main-icon{position:relative;display:grid;place-items:center;height:27px;font-size:23px;line-height:1}
         .sck-main-icon i{position:absolute;right:-12px;top:-5px;display:none;min-width:17px;height:17px;place-items:center;padding:0 3px;border-radius:20px;background:#e54852;color:#fff;font-size:9px;font-style:normal}
         #accountPanel,#cartPanel,#adminPanel{scroll-margin-top:10px;scroll-margin-bottom:110px}
-        #sckViewSupport{padding-bottom:15px}
-        .sck-page-intro h2{font-size:23px}
+        #sckViewSupport,#sckViewOrders,#sckViewWishlist{padding-bottom:18px}
+        .sck-offers-photo{height:140px}
       }
     `;
     document.head.appendChild(style);
   }
 
   function wireLegacyControls() {
-    const oldAccount = window.toggleAccount;
     window.toggleAccount = function() {
       navigate(currentPage === "account" ? "home" : "account");
     };
-    const oldCart = window.toggleCart;
     window.toggleCart = function() {
       navigate(currentPage === "cart" ? "home" : "cart");
-      if (typeof oldCart === "function" && currentPage === "cart") window.updateCart?.();
+      if (currentPage === "cart") window.updateCart?.();
     };
     const oldAdmin = window.toggleAdmin;
-    if (typeof oldAdmin === "function") {
-      window.toggleAdmin = async function(...args) {
-        await oldAdmin.apply(this,args);
+    if (typeof oldAdmin === "function" && !oldAdmin.__sckRouteWrapped) {
+      const wrapped = async function(...args) {
+        const result = await oldAdmin.apply(this,args);
         if ($("adminPanel")?.style.display === "block") navigate("admin");
         else navigate("account");
+        return result;
       };
+      wrapped.__sckRouteWrapped = true;
+      window.toggleAdmin = wrapped;
     }
-    document.addEventListener("click", (event) => {
+    document.addEventListener("click", event => {
       const link = event.target.closest('a[href="#sckHelp"],a[href="#paymentInfo"]');
       if (link) {
         event.preventDefault();
@@ -268,16 +347,27 @@
     buildBottomNavigation();
     wireLegacyControls();
     navigate("home");
+
     const catalog = $("catalog");
     if (catalog && typeof MutationObserver !== "undefined") {
-      const observer = new MutationObserver(() => moveSupportContent());
+      const observer = new MutationObserver(() => moveSupportContent($("sckViewSupport")));
       observer.observe(catalog, {childList:true,subtree:true});
     }
-    window.addEventListener("storage", (event) => {
-      if (event.key === "sck_auth_session") updateCartBadge();
-    });
-    // The support blocks are injected by the storefront enhancement shortly after startup.
-    window.setTimeout(() => { mountPages(); moveSupportContent(); }, 1500);
+    const render = window.renderProducts;
+    if (typeof render === "function" && !render.__sckOfferWrapped) {
+      const wrapped = function(...args) {
+        const result = render.apply(this,args);
+        renderOffers();
+        return result;
+      };
+      wrapped.__sckOfferWrapped = true;
+      window.renderProducts = wrapped;
+    }
+    window.setTimeout(() => {
+      mountPages();
+      moveSupportContent($("sckViewSupport"));
+      renderOffers();
+    }, 900);
   }
 
   window.sckNavigate = navigate;
