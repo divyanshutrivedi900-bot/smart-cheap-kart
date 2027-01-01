@@ -51,7 +51,8 @@ async function loadOrders(){
    const editor=document.querySelector('[data-shipment-editor="'+o.id+'"]');
    if(editor&&sh.length){
     const x=sh[0];
-    const options='<option value="">Unassigned</option>'+staff.map(m=>'<option value="'+esc(m.user_id)+'" '+(m.user_id===x.assigned_staff_id?'selected':'')+'>'+esc(m.display_name)+' · '+esc(m.role)+'</option>').join("");
+    const roleByStage={processing:"warehouse",packed:"dispatch",manifested:"dispatch",picked_up:"delivery",in_transit:"delivery",at_destination:"delivery",out_for_delivery:"delivery",delivery_failed:"delivery",exception:"delivery",rto_initiated:"delivery",rto_in_transit:"delivery"};const requiredRole=roleByStage[x.shipment_status];
+    const options='<option value="">Unassigned</option>'+staff.filter(m=>m.role===requiredRole).map(m=>'<option value="'+esc(m.user_id)+'" '+(m.user_id===x.assigned_staff_id?'selected':'')+'>'+esc(m.display_name)+' · '+esc(m.role)+'</option>').join("");
     editor.innerHTML='<div class="ops-card" data-shipment-card="'+esc(x.id)+'"><div class="ops-grid"><input data-carrier placeholder="Courier company" value="'+esc(x.carrier||"")+'"><input data-awb placeholder="AWB / tracking number" value="'+esc(x.tracking_number||"")+'"><input data-trackurl placeholder="Courier tracking URL (https://)" value="'+esc(x.tracking_url||"")+'"><input data-eta type="datetime-local" value="'+(x.estimated_delivery_at?new Date(x.estimated_delivery_at).toISOString().slice(0,16):"")+'"><select data-assigned>'+options+'</select></div><p><button data-save-shipment="'+esc(x.id)+'">Save courier / dispatch details</button></p></div>';
     editor.querySelector("[data-save-shipment]").onclick=e=>saveShipment(x.id,e.currentTarget);
    }
