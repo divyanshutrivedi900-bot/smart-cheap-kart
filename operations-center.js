@@ -14,6 +14,15 @@ function styles(){if($("sckOpsStyles"))return;const s=document.createElement("st
 #sckOpsPanel button{border:0;border-radius:10px;padding:11px 14px;background:#24294f;color:#fff;font-weight:800}
 #sckOpsPanel .ops-card{margin:10px 0;padding:12px;border:1px solid #e8eaf1;border-radius:12px}
 #sckOpsPanel .muted{color:#737b8d;font-size:12px}#sckOpsPanel .ops-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+#sckOpsPanel .ops-accordion{margin:14px 0;border:1px solid #e7e9f1;border-radius:14px;background:#fbfbfe;overflow:hidden}
+#sckOpsPanel .ops-accordion>summary{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:14px;cursor:pointer;list-style:none;font-weight:850}
+#sckOpsPanel .ops-accordion>summary::-webkit-details-marker{display:none}
+#sckOpsPanel .ops-accordion>summary:after{content:"＋";color:#5b4ac4;font-size:18px}
+#sckOpsPanel .ops-accordion[open]>summary:after{content:"−"}
+#sckOpsPanel .ops-accordion>summary small{display:block;color:#737b8d;font-size:11px;font-weight:500}
+#sckOpsPanel .ops-accordion-body{padding:0 14px 14px}
+#sckOpsPanel .ops-field{display:grid;gap:5px;color:#687184;font-size:11px;font-weight:750}
+#sckOpsPanel .ops-accordion-body textarea{box-sizing:border-box;width:100%;padding:11px;border:1px solid #dce0ec;border-radius:10px;font:inherit}
 #sckCampaignBanner{display:none;margin:12px 0;padding:18px;border-radius:16px;background:linear-gradient(120deg,#171c3c,#5945c5);color:#fff}
 #sckCampaignBanner h2{margin:5px 0;font-size:25px}#sckCampaignBanner p{margin:5px 0;color:#eee}
 @media(max-width:480px){#sckOpsPanel .ops-grid{grid-template-columns:1fr}}
@@ -22,15 +31,17 @@ async function isAdmin(){const s=session();if(!s?.access_token)return false;cons
 function addPanel(){const target=$("adminPanel")||document.querySelector("main.wrap")||document.body;if($("sckOpsPanel"))return;const panel=document.createElement("section");panel.id="sckOpsPanel";panel.innerHTML=`
 <h2>Operations & Campaign Centre</h2><p class="muted">Orders, warehouse dispatch, delivery assignments and scheduled sales.</p>
 <div class="ops-row"><button id="sckOpsRefresh">Refresh operations</button><span id="sckOpsMessage" class="muted"></span></div>
-<div id="sckOpsOrders"></div><hr>
-<h3>Campaign manager</h3><div class="ops-grid">
-<input id="sckCampName" placeholder="Campaign name"><input id="sckCampHeadline" placeholder="Headline">
-<input id="sckCampStart" type="datetime-local"><input id="sckCampEnd" type="datetime-local">
-<input id="sckCampLogo" placeholder="Logo image URL (optional)"><input id="sckCampBanner" placeholder="Banner image URL (optional)">
-</div><p><textarea id="sckCampDesc" rows="2" placeholder="Campaign description"></textarea></p>
-<button id="sckCampCreate">Save scheduled campaign</button><div id="sckCampList"></div>
+<div id="sckOpsOrders"></div><details class="ops-accordion" id="sckCampaignAccordion"><summary><span>Campaign manager<small>Schedule sale events and homepage branding</small></span></summary><div class="ops-accordion-body"><div class="ops-grid">
+<label class="ops-field">Campaign name<input id="sckCampName" maxlength="100" placeholder="e.g. Smart Savings Week"></label>
+<label class="ops-field">Headline<input id="sckCampHeadline" maxlength="160" placeholder="Sale headline"></label>
+<label class="ops-field">Start date and time<input id="sckCampStart" type="datetime-local" aria-label="Campaign start date and time"></label>
+<label class="ops-field">End date and time<input id="sckCampEnd" type="datetime-local" aria-label="Campaign end date and time"></label>
+<label class="ops-field">Logo image URL (optional)<input id="sckCampLogo" placeholder="https://..."></label>
+<label class="ops-field">Banner image URL (optional)<input id="sckCampBanner" placeholder="https://..."></label>
+</div><p><textarea id="sckCampDesc" rows="3" maxlength="1000" placeholder="Campaign description"></textarea></p>
+<button id="sckCampCreate">Save scheduled campaign</button><div id="sckCampList"></div></div></details>
 `;target.appendChild(panel);
-const staffBox=document.createElement("div");staffBox.id="sckStaffManager";staffBox.innerHTML='<hr><h3>Staff directory</h3><div class="ops-grid"><input id="sckStaffUid" placeholder="Staff Supabase user UUID"><input id="sckStaffName" placeholder="Staff display name"><select id="sckStaffRole"><option value="warehouse">Warehouse</option><option value="dispatch">Dispatch</option><option value="delivery">Delivery</option><option value="operations">Operations</option><option value="support">Support</option><option value="marketing">Marketing</option></select></div><p><button id="sckStaffAdd">Add / update staff</button></p><div id="sckStaffList"></div>';panel.appendChild(staffBox);$("sckStaffAdd").onclick=saveStaff;loadStaff();
+const staffBox=document.createElement("div");staffBox.id="sckStaffManager";staffBox.innerHTML='<details class="ops-accordion"><summary><span>Staff directory<small>Add and manage warehouse, dispatch and delivery staff</small></span></summary><div class="ops-accordion-body"><div class="ops-grid"><label class="ops-field">Staff Supabase user UUID<input id="sckStaffUid" placeholder="User UUID from Auth"></label><label class="ops-field">Staff display name<input id="sckStaffName" maxlength="80" placeholder="Staff name"></label><label class="ops-field">Staff role<select id="sckStaffRole"><option value="warehouse">Warehouse</option><option value="dispatch">Dispatch</option><option value="delivery">Delivery</option><option value="operations">Operations</option><option value="support">Support</option><option value="marketing">Marketing</option></select></label></div><p><button id="sckStaffAdd">Add / update staff</button></p><div id="sckStaffList"></div></div></details>';panel.appendChild(staffBox);$("sckStaffAdd").onclick=saveStaff;loadStaff();
 $("sckOpsRefresh").onclick=loadOrders;$("sckCampCreate").onclick=createCampaign;loadOrders();loadCampaigns()}
 async function loadOrders(){
  const msg=$("sckOpsMessage");
@@ -40,10 +51,21 @@ async function loadOrders(){
    api("staff_members?select=user_id,display_name,role&is_active=eq.true&order=display_name.asc")
   ]);
   const rows=result[0],staff=result[1];
+  // Fetch all shipment rows for the visible order queue in one request (avoid N+1 queries).
+  const orderIds=rows.map(o=>String(o.id||"")).filter(id=>/^[0-9a-f-]{36}$/i.test(id));
+  const shipmentRows=orderIds.length
+    ? await api("shipments?select=id,order_id,shipment_status,carrier,tracking_number,tracking_url,estimated_delivery_at,assigned_staff_id&order_id=in.("+orderIds.join(",")+")")
+    : [];
+  const shipmentsByOrder=new Map();
+  for(const shipment of shipmentRows){
+   const key=String(shipment.order_id);
+   if(!shipmentsByOrder.has(key))shipmentsByOrder.set(key,[]);
+   shipmentsByOrder.get(key).push(shipment);
+  }
   $("sckOpsOrders").innerHTML="<h3>Order & shipment queue</h3>"+rows.map(o=>{const st=String(o.status||"").toLowerCase();const action=st==="confirmed"?'<button data-create="'+esc(o.id)+'">Create shipment</button>':st==="pending"?'Awaiting admin confirmation':st==="cancelled"?'Order cancelled':'Shipment workflow controls status';return '<article class="ops-card"><b>'+esc(o.customer_name||"Customer")+' · ₹'+Number(o.total_amount||0).toFixed(0)+'</b><p class="muted">'+esc(o.phone)+' · '+esc(o.shipping_address)+'<br>Order: '+esc(o.id)+' · '+esc(o.status)+'</p><div class="ops-row">'+action+'<span class="muted" data-shipment-for="'+esc(o.id)+'">Loading shipment…</span></div><div data-shipment-editor="'+esc(o.id)+'"></div></article>'}).join("")||"No orders yet.";
   document.querySelectorAll("[data-create]").forEach(b=>b.onclick=()=>createShipment(b.dataset.create,b));
   for(const o of rows){
-   const sh=await api("shipments?select=id,shipment_status,carrier,tracking_number,tracking_url,estimated_delivery_at,assigned_staff_id&order_id=eq."+encodeURIComponent(o.id)+"&limit=1");
+   const sh=shipmentsByOrder.get(String(o.id))||[];
    const node=document.querySelector('[data-shipment-for="'+o.id+'"]');
    const createButton=document.querySelector('[data-create="'+o.id+'"]');
    if(node)node.textContent=sh.length?sh.map(x=>x.shipment_status+" · "+(x.carrier||"Carrier pending")+" · "+(x.tracking_number||"AWB pending")).join(" | "):"No shipment created";
