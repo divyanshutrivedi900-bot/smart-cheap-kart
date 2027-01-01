@@ -9,8 +9,11 @@
     const key = String(raw || "pending").toLowerCase();
     const labels = {
       pending: ["Pending", 1], confirmed: ["Confirmed", 2],
-      processing: ["Processing", 2], packed: ["Packed", 2],
-      shipped: ["Shipped", 3], delivered: ["Delivered", 4],
+      processing: ["Processing", 2], packed: ["Packed", 2], manifested: ["Ready for pickup", 2],
+      picked_up: ["Picked up", 3], shipped: ["Shipped", 3], in_transit: ["In transit", 3],
+      at_destination: ["At destination", 3], out_for_delivery: ["Out for delivery", 3],
+      delivered: ["Delivered", 4], delivery_failed: ["Delivery attempt failed", 3], exception: ["Delivery exception", 3],
+      rto_initiated: ["Return initiated", 0], rto_in_transit: ["Returning", 0],
       cancelled: ["Cancelled", 0], returned: ["Returned", 0]
     };
     return labels[key] || [String(raw || "Pending"), 1];
@@ -60,7 +63,8 @@
         return;
       }
       result.innerHTML = rows.map((order) => {
-        const [label, step] = statusInfo(order.status);
+        const shipmentStatus = Array.isArray(order.shipments) && order.shipments[0] ? order.shipments[0].shipment_status : null;
+        const [label, step] = statusInfo(shipmentStatus || order.status);
         const cancelled = ["cancelled","returned"].includes(String(order.status || "").toLowerCase());
         const date = order.created_at ? new Date(order.created_at).toLocaleString("en-IN", { dateStyle:"medium", timeStyle:"short" }) : "Date unavailable";
         let items = [];
