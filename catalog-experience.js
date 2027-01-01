@@ -28,6 +28,7 @@
   };
   function readUrlState() {
     const params = new URLSearchParams(location.search);
+    const savedQuery=params.get("sck_q");if(savedQuery!==null&&$("search"))$("search").value=savedQuery;
     state.min = params.get("sck_min") || "";
     state.max = params.get("sck_max") || "";
     state.stock = params.get("sck_stock") === "1";
@@ -43,6 +44,7 @@
     set("sck_stock",state.stock?"1":""); set("sck_sale",state.sale?"1":"");
     set("sck_sort",state.sort==="recommended"?"":state.sort);
     set("sck_categories",state.categories.join(","));
+    set("sck_q",String($("search")?.value||"").trim());
     history.replaceState(history.state,"",url.pathname+url.search+url.hash);
   }
   function mountToolbar() {
@@ -172,10 +174,11 @@
   }
   function productCard(p) {
     const imgs=imageUrls(p),src=imgs[0],id=esc(p.id),name=esc(p.name||"Product");
-    const stock=Number(p.stock??0),stockText=stock<=0?"Out of stock":stock<=5?"Only "+stock+" left":"In stock";
+    const stock=Number(p.stock??0),inCart=Number((typeof cart!=="undefined"?cart:{})[p.id]||0),remaining=Math.max(0,stock-inCart);
+    const stockText=stock<=0?"Out of stock":remaining<=0?"Available units in cart":remaining<=5?"Only "+remaining+" left":"In stock";
     const sale=discount(p),saved=isSaved(p.id);
     const image=src?'<img class="sck-catalog-image" src="'+esc(src)+'" alt="'+name+'" loading="lazy" decoding="async" width="640" height="640">':'<span class="sck-product-placeholder" aria-hidden="true">'+iconFor(p)+'</span>';
-    return '<article class="card sck-product-card" data-product-id="'+id+'"><div class="photo sck-catalog-media"><button type="button" class="sck-product-image-button" data-view-product="'+id+'" aria-label="View '+name+'">'+image+'</button>'+(sale?'<span class="sck-discount-tag">'+sale+'% OFF</span>':"")+'<span class="sck-stock-tag '+(stock<=0?"is-out":stock<=5?"is-low":"")+'">'+stockText+'</span></div><div class="details sck-product-details"><div class="sck-product-category">'+esc(p.cat||p.category||"Shopping")+'</div><h3>'+name+'</h3><p class="sck-product-description">'+esc(p.desc||p.description||"")+'</p><div class="sck-price-row"><strong>'+money(p.price)+'</strong>'+(Number(p.old||p.old_price)>Number(p.price)?'<del>'+money(p.old||p.old_price)+'</del>':"")+'</div><div class="sck-product-actions"><button type="button" class="btn add" data-add-product="'+id+'" '+(stock<=0?"disabled":"")+'>Add to cart</button><button type="button" class="sck-view-btn" data-view-product="'+id+'">View details</button><button type="button" class="sck-save-btn '+(saved?"is-saved":"")+'" data-save-product="'+id+'" aria-label="'+(saved?"Remove from wishlist":"Save to wishlist")+'">'+(saved?"♥ Saved":"♡ Save")+'</button></div></div></article>';
+    return '<article class="card sck-product-card" data-product-id="'+id+'"><div class="photo sck-catalog-media"><button type="button" class="sck-product-image-button" data-view-product="'+id+'" aria-label="View '+name+'">'+image+'</button>'+(sale?'<span class="sck-discount-tag">'+sale+'% OFF</span>':"")+'<span class="sck-stock-tag '+(stock<=0?"is-out":remaining<=0?"is-low":stock<=5?"is-low":"")+'">'+stockText+'</span></div><div class="details sck-product-details"><div class="sck-product-category">'+esc(p.cat||p.category||"Shopping")+'</div><h3>'+name+'</h3><p class="sck-product-description">'+esc(p.desc||p.description||"")+'</p><div class="sck-price-row"><strong>'+money(p.price)+'</strong>'+(Number(p.old||p.old_price)>Number(p.price)?'<del>'+money(p.old||p.old_price)+'</del>':"")+'</div><div class="sck-product-actions"><button type="button" class="btn add" data-add-product="'+id+'" '+(remaining<=0?"disabled":"")+'>Add to cart</button><button type="button" class="sck-view-btn" data-view-product="'+id+'">View details</button><button type="button" class="sck-save-btn '+(saved?"is-saved":"")+'" data-save-product="'+id+'" aria-label="'+(saved?"Remove from wishlist":"Save to wishlist")+'">'+(saved?"♥ Saved":"♡ Save")+'</button></div></div></article>';
   }
   function isSaved(id) {
     try { const v=JSON.parse(localStorage.getItem("sck_wishlist")||"[]");return Array.isArray(v)&&v.map(String).includes(String(id)); } catch(_){return false;}
@@ -203,15 +206,17 @@
   function openProduct(id) {
     const p=productById(id);if(!p)return;
     activeProduct=p;activeGallery=imageUrls(p);previousFocus=document.activeElement;
-    const overlay=ensureModal(),body=$("sckProductDetailBodyV2"),stock=Number(p.stock??0),sale=discount(p);
+    const overlay=ensureModal(),body=$("sckProductDetailBodyV2"),stock=Number(p.stock??0);
+    const inCart=Number((typeof cart!=="undefined"?cart:{})[p.id]||0),remaining=Math.max(0,stock-inCart),sale=discount(p);
     const gallery=activeGallery.length?'<div class="sck-product-gallery-main" id="sckGalleryMainV2"><img src="'+esc(activeGallery[0])+'" alt="'+esc(p.name)+'"></div>':('<div class="sck-product-gallery-main is-placeholder">'+fallbackHtml(p)+'</div>');
     const thumbs=activeGallery.length>1?'<div class="sck-product-gallery-thumbs">'+activeGallery.map((u,i)=>'<button type="button" data-gallery-image="'+i+'" class="'+(i===0?"is-active":"")+'" aria-label="View image '+(i+1)+'"><img src="'+esc(u)+'" alt=""></button>').join("")+'</div>':"";
-    body.innerHTML='<div class="sck-product-detail-grid"><div class="sck-product-gallery">'+gallery+thumbs+'</div><div class="sck-product-information"><div class="sck-product-category">'+esc(p.cat||p.category||"Shopping")+'</div><h2 id="sckProductTitleV2">'+esc(p.name)+'</h2><p class="sck-product-description">'+esc(p.desc||p.description||"Product details will be updated by the store.")+'</p><div class="sck-product-price-large">'+money(p.price)+' '+(Number(p.old||p.old_price)>Number(p.price)?'<del>'+money(p.old||p.old_price)+'</del>':"")+(sale?'<span>'+sale+'% OFF</span>':"")+'</div><div class="sck-product-stock-line '+(stock<=0?"is-out":stock<=5?"is-low":"")+'"><i></i><b>'+ (stock<=0?"Currently unavailable":stock<=5?"Only "+stock+" in stock":"In stock") +'</b></div><div class="sck-product-facts"><div><small>Payment</small><b>Cash on Delivery</b></div><div><small>Ordering</small><b>Secure account checkout</b></div></div><div class="sck-product-quantity"><span>Quantity</span><div><button type="button" id="sckQtyMinusV2" aria-label="Decrease quantity">−</button><output id="sckQtyV2">1</output><button type="button" id="sckQtyPlusV2" aria-label="Increase quantity">+</button></div></div><div class="sck-product-detail-actions"><button type="button" id="sckAddV2" '+(stock<=0?"disabled":"")+'>Add to cart</button><button type="button" id="sckBuyV2" '+(stock<=0?"disabled":"")+'>Buy now</button><button type="button" id="sckShareV2">Share</button></div><div class="sck-product-trust-note">Price and stock are read from the current store catalogue. Final delivery and availability details are confirmed before dispatch.</div></div></div><section class="sck-product-reviews-v2" id="sckProductReviews" aria-label="Product reviews"></section>';
-    let qty=1;
+    const stockLabel=stock<=0?"Currently unavailable":remaining<=0?"All available units are already in your cart":stock<=5?"Only "+stock+" in stock":"In stock";
+    body.innerHTML='<div class="sck-product-detail-grid"><div class="sck-product-gallery">'+gallery+thumbs+'</div><div class="sck-product-information"><div class="sck-product-category">'+esc(p.cat||p.category||"Shopping")+'</div><h2 id="sckProductTitleV2">'+esc(p.name)+'</h2><p class="sck-product-description">'+esc(p.desc||p.description||"Product details will be updated by the store.")+'</p><div class="sck-product-price-large">'+money(p.price)+' '+(Number(p.old||p.old_price)>Number(p.price)?'<del>'+money(p.old||p.old_price)+'</del>':"")+(sale?'<span>'+sale+'% OFF</span>':"")+'</div><div class="sck-product-stock-line '+(stock<=0?"is-out":stock<=5?"is-low":"")+'"><i></i><b>'+stockLabel+'</b></div><div class="sck-product-facts"><div><small>Payment</small><b>Cash on Delivery</b></div><div><small>Ordering</small><b>Secure account checkout</b></div></div><div class="sck-product-quantity"><span>Quantity · '+remaining+' available to add</span><div><button type="button" id="sckQtyMinusV2" aria-label="Decrease quantity" '+(remaining<=0?"disabled":"")+' >−</button><output id="sckQtyV2">'+(remaining>0?1:0)+'</output><button type="button" id="sckQtyPlusV2" aria-label="Increase quantity" '+(remaining<=0?"disabled":"")+' >+</button></div></div><div class="sck-product-detail-actions"><button type="button" id="sckAddV2" '+(remaining<=0?"disabled":"")+' >Add to cart</button><button type="button" id="sckBuyV2" '+(remaining<=0?"disabled":"")+' >Buy now</button><button type="button" id="sckShareV2">Share</button></div><div class="sck-product-trust-note">Price and stock are read from the current store catalogue. Final delivery and availability details are confirmed before dispatch.</div></div></div><section class="sck-product-reviews-v2" id="sckProductReviews" aria-label="Product reviews"></section>';
+    let qty=remaining>0?1:0;
     const out=$("sckQtyV2");
-    $("sckQtyMinusV2").onclick=()=>{qty=Math.max(1,qty-1);out.textContent=String(qty);};
-    $("sckQtyPlusV2").onclick=()=>{qty=Math.min(Math.max(stock,1),qty+1);out.textContent=String(qty);};
-    const add=()=>{for(let i=0;i<qty;i++)window.addCart?.(p.id);};
+    $("sckQtyMinusV2").onclick=()=>{qty=Math.max(remaining>0?1:0,qty-1);out.textContent=String(qty);};
+    $("sckQtyPlusV2").onclick=()=>{qty=Math.min(remaining,qty+1);out.textContent=String(qty);};
+    const add=()=>{if(qty<1)return;for(let i=0;i<qty;i++)window.addCart?.(p.id);};
     $("sckAddV2").onclick=()=>{add();closeProduct();};
     $("sckBuyV2").onclick=()=>{add();closeProduct();window.sckNavigate?.("cart");};
     $("sckShareV2").onclick=shareProduct;
@@ -273,6 +278,24 @@
     $("search")?.addEventListener("input",renderCatalog);
     window.addEventListener("popstate",()=>{readUrlState();if(typeof category!=="undefined")category=state.categories.length===1?state.categories[0]:"All";if($("sckMinV2")){$("sckMinV2").value=state.min;$("sckMaxV2").value=state.max;$("sckStockV2").checked=state.stock;$("sckSaleV2").checked=state.sale;$("sckSortSelectV2").value=state.sort;buildCategoryChecks();window.renderCats?.();}renderCatalog();restoreFromUrl();});
     document.addEventListener("error",(event)=>{const img=event.target;if(!(img instanceof HTMLImageElement)||!img.closest("#sckProductDetailV2"))return;const wrap=img.closest(".sck-product-gallery-main");if(!wrap)return;const fallback=document.createElement("div");fallback.className="sck-product-placeholder sck-product-placeholder-large";fallback.textContent=iconFor(activeProduct||{});img.replaceWith(fallback);},true);
+    const priorAdd=window.addCart;
+    if(typeof priorAdd==="function"&&!priorAdd.__sckStockGuard){
+      const guardedAdd=function(id){
+        const p=productById(id),inCart=Number((typeof cart!=="undefined"?cart:{})[id]||0),stock=Number(p?.stock??0);
+        if(!p||inCart>=stock){alert("Is product ka available stock cart mein pehle se add hai.");return;}
+        return priorAdd.call(this,id);
+      };
+      guardedAdd.__sckStockGuard=true;window.addCart=guardedAdd;
+    }
+    const priorQty=window.changeQty;
+    if(typeof priorQty==="function"&&!priorQty.__sckStockGuard){
+      const guardedQty=function(id,amount){
+        const p=productById(id),stock=Number(p?.stock??0),current=Number((typeof cart!=="undefined"?cart:{})[id]||0);
+        if(Number(amount)>0&&current+Number(amount)>stock){alert("Available stock se zyada quantity nahi add kar sakte.");return;}
+        return priorQty.call(this,id,amount);
+      };
+      guardedQty.__sckStockGuard=true;window.changeQty=guardedQty;
+    }
     const priorLoad=window.loadSupabaseProducts;
     if(typeof priorLoad==="function"&&!priorLoad.__sckCatalogV2){
       const wrapped=async function(...args){const r=await priorLoad.apply(this,args);renderCatalog();return r;};
