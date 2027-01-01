@@ -200,3 +200,5 @@ async function inspectPage(page, name) {
     console.log("LIVE STOREFRONT BROWSER QA: PASS");
   }
 })();
+
+// QA rerun marker: campaigns anonymous SELECT policy is now isolated from authenticated staff/admin checks.
