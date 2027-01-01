@@ -55,17 +55,29 @@ let phone=prompt("Customer mobile number:");
 if(!phone||!phone.trim())return;
 let address=prompt("Full delivery address with PIN code:");
 if(!address||!address.trim())return;
-let total=es.reduce((sum,[id,n])=>sum+(products.find(p=>p.id==id)?.price||0)*n,0);
-let orderItems=es.map(([id,n])=>{
-const p=products.find(x=>x.id==id);
-return p?{product_id:id,name:p.name,quantity:n,unit_price:Number(p.price),line_total:Number(p.price)*n}:null;
-}).filter(Boolean);
-if(!orderItems.length){alert("Cart products could not be found. Please refresh and try again.");return}
+let orderItems=es.map(([id,n])=>({product_id:id,quantity:Number(n)}));
+if(orderItems.some(i=>!i.product_id||!Number.isInteger(i.quantity)||i.quantity<1)){
+alert("Cart details invalid hain. Please refresh and try again.");
+return;
+}
 try{
-await authRequest("/rest/v1/orders",{user_id:s.user.id,total_amount:total,status:"Pending",shipping_address:address.trim(),customer_name:name.trim(),phone:phone.trim(),items:orderItems},"POST",s.access_token);
-let lines=orderItems.map(p=>`${p.name} x ${p.quantity} = ₹${p.line_total}`);
+const result=await authRequest("/rest/v1/rpc/place_order_secure",{
+p_customer_name:name.trim(),
+p_phone:phone.trim(),
+p_shipping_address:address.trim(),
+p_items:orderItems
+},"POST",s.access_token);
+if(!result||!result.order_id||typeof result.total_amount==="undefined"){
+throw new Error("Secure checkout ka response valid nahi mila. Order status verify karein.");
+}
+const serverTotal=Number(result.total_amount);
+let lines=es.map(([id,n])=>{
+const p=products.find(x=>String(x.id)===String(id));
+return p?(`${p.name} x ${n}`):(`Product ${id} x ${n}`);
+});
 let msg=`NEW ORDER - SMART CHEAP KART
 
+Order ID: ${result.order_id}
 Name: ${name.trim()}
 Customer mobile: ${phone.trim()}
 Delivery address: ${address.trim()}
@@ -73,14 +85,14 @@ Delivery address: ${address.trim()}
 Products:
 ${lines.join("\n")}
 
-Total: ₹${total}
+Server-confirmed total: ₹${serverTotal}
 Payment: Cash on Delivery`;
 cart={};
 updateCart();
-alert("Order Supabase database mein save ho gaya. Ab WhatsApp par confirmation bhej sakte hain.");
+alert("Order securely Supabase mein save ho gaya. Server-confirmed total: ₹"+serverTotal+". Ab WhatsApp par confirmation bhej sakte hain.");
 window.location.href="https://wa.me/918423481461?text="+encodeURIComponent(msg);
 }catch(e){
-alert("Order save nahi hua: "+e.message+"\nPlease check your login and try again.");
+alert("Secure order save nahi hua: "+e.message+"\nAgar network error aaya ho, Orders/Admin mein check kiye bina dobara order submit na karein.");
 }
 }
 
