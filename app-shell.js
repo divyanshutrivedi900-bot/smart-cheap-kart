@@ -51,6 +51,7 @@
   }
 
   let isAdmin = false;
+  window.__SCK_IS_ADMIN = false;
   let accountSyncRun = 0;
   async function syncAccountUI() {
     const run = ++accountSyncRun;
@@ -61,11 +62,13 @@
     const adminPanel = $("adminPanel");
     if (adminPanel) adminPanel.style.display = "none";
     isAdmin = false;
+    window.__SCK_IS_ADMIN = false;
 
     if (!session) {
       if (accountButton) accountButton.textContent = "Login / Account";
       updateAccountSummary(null, false);
       updateBottomAccount(null);
+      document.dispatchEvent(new CustomEvent("sck:role-updated", {detail:{isAdmin:false}}));
       return;
     }
 
@@ -103,6 +106,8 @@
       isAdmin = false;
     }
     if (run !== accountSyncRun) return;
+    window.__SCK_IS_ADMIN = isAdmin;
+    document.dispatchEvent(new CustomEvent("sck:role-updated", {detail:{isAdmin}}));
     if (adminButton) { adminButton.style.display = isAdmin ? "" : "none"; adminButton.setAttribute("aria-hidden", isAdmin ? "false" : "true"); }
     updateAccountSummary(session, isAdmin);
     updateBottomAccount(session);
@@ -111,25 +116,11 @@
   function updateAccountSummary(session, admin, message) {
     const account = $("accountPanel");
     if (!account) return;
-    let summary = $("sckAccountSummary");
-    if (!summary) {
-      summary = document.createElement("div");
-      summary.id = "sckAccountSummary";
-      summary.className = "sck-account-summary";
-      const firstRow = account.querySelector(".row");
-      if (firstRow) firstRow.insertAdjacentElement("afterend", summary);
-      else account.prepend(summary);
-    }
-    if (!session) {
-      summary.innerHTML = '<span class="sck-account-avatar">👤</span><div><b>Welcome to Smart Cheap Kart</b><small>' +
-        (message ? escapeHTML(message) : "Login karke orders aur account details dekhein.") +
-        '</small></div><span class="sck-account-pill">Guest</span>';
-      return;
-    }
-    summary.innerHTML = '<span class="sck-account-avatar">👤</span><div><b>' + escapeHTML(session.user.email || "Customer") +
-      '</b><small>Signed in · ' + (admin ? "Admin account" : "Customer account") +
-      (message ? " · " + escapeHTML(message) : "") + '</small></div><span class="sck-account-pill">' +
-      (admin ? "Admin" : "Customer") + '</span>';
+    // Account UI is rendered by account-console.js. Do not inject a second summary card here.
+    const legacySummary = $("sckAccountSummary");
+    if (legacySummary) legacySummary.remove();
+    account.dataset.userSignedIn = session ? "true" : "false";
+    window.__SCK_IS_ADMIN = Boolean(admin);
   }
   function updateBottomAccount(session) {
     const label = $("sckBottomAccountLabel");
