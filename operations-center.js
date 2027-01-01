@@ -114,7 +114,7 @@ async function staffPortal(staff){
  host.id="sckStaffPortal";
  host.style.cssText="margin:18px 0;padding:16px;border:1px solid #e2e5f0;border-radius:18px;background:#fff;color:#20243a";
  host.innerHTML="<h2>My assigned shipments</h2><div id='sckMyShipments'>Loading…</div>";
- (document.querySelector("main.wrap")||document.body).appendChild(host);
+ (document.querySelector("#sckViewAccount")||document.querySelector("main.wrap")||document.body).appendChild(host);
  try{
   const rows=await api("rpc/get_assigned_shipments",{method:"POST",body:"{}"});
   const root=$("sckMyShipments");
