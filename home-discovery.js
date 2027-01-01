@@ -1,0 +1,198 @@
+(() => {
+  "use strict";
+  const $ = (id) => document.getElementById(id);
+  const esc = (value) => String(value ?? "").replace(/[&<>"']/g, (c) => ({
+    "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
+  }[c]));
+  const money = (value) => "₹" + Number(value || 0).toLocaleString("en-IN");
+  const categoryIcons = {
+    "Electronics":"📱","Fashion":"👕","Beauty":"✨","Home & Kitchen":"🏠",
+    "Grocery":"🛍️","Sports":"⚽","Accessories":"🎒","Books":"📚"
+  };
+  const validProducts = () => {
+    try {
+      if (!Array.isArray(products)) return [];
+      return products.filter((p) => {
+        const name = String(p?.name || "").trim();
+        return name && !/^test product$/i.test(name) && !/demo product/i.test(name);
+      });
+    } catch (_) { return []; }
+  };
+
+  function enhanceSearch() {
+    const wrap = document.querySelector(".search");
+    const input = $("search");
+    if (!wrap || !input) return;
+    input.placeholder = "प्रोडक्ट, ब्रांड या कैटेगरी खोजें...";
+    input.setAttribute("aria-label", "प्रोडक्ट, ब्रांड या कैटेगरी खोजें");
+    if ($("sckSearchSubmit")) return;
+    const button = document.createElement("button");
+    button.id = "sckSearchSubmit";
+    button.type = "button";
+    button.textContent = "खोजें";
+    button.setAttribute("aria-label", "खोजे गए प्रोडक्ट दिखाएँ");
+    button.addEventListener("click", () => {
+      window.renderProducts?.();
+      $("catalog")?.scrollIntoView({behavior:"smooth",block:"start"});
+    });
+    input.addEventListener("keydown", (event) => {
+      if (event.key === "Enter") {
+        event.preventDefault();
+        button.click();
+      }
+    });
+    wrap.appendChild(button);
+  }
+
+  function refreshCategoryRail(items) {
+    const rail = $("sckCategoryRail");
+    if (!rail) return;
+    const names = [...new Set(items.map((p) => String(p.cat || p.category || "").trim()).filter(Boolean))];
+    const markup = [
+      '<button type="button" data-category="All"><span>✦</span><b>सभी प्रोडक्ट</b></button>',
+      ...names.map((name) => {
+        const count = items.filter((p) => String(p.cat || p.category || "") === name).length;
+        return '<button type="button" data-category="' + esc(name) + '"><span>' +
+          (categoryIcons[name] || "🛍️") + '</span><b>' + esc(name) +
+          (count > 1 ? ' · ' + count : '') + '</b></button>';
+      })
+    ];
+    rail.innerHTML = markup.join("");
+    rail.setAttribute("aria-label", "उपलब्ध प्रोडक्ट कैटेगरी");
+    const coming = $("sckHomeComing");
+    if (coming) coming.innerHTML =
+      '<span aria-hidden="true">＋</span><span><strong>और कैटेगरी जल्द आ रही हैं</strong>नई कैटेगरी तभी दिखेंगी जब उनके वास्तविक प्रोडक्ट जोड़े जाएँगे।</span>';
+    try {
+      if (Array.isArray(cats)) cats.splice(0, cats.length, "All", ...names);
+      if (typeof window.renderCats === "function") window.renderCats();
+    } catch (_) {}
+  }
+
+  function productMarkup(p) {
+    const id = esc(p.id);
+    const image = String(p.image_url || "").trim();
+    const media = image.startsWith("https://")
+      ? '<img src="' + esc(image) + '" alt="' + esc(p.name) + '" width="360" height="360" loading="lazy" decoding="async">'
+      : '<span aria-hidden="true">' + esc(p.emoji || categoryIcons[p.cat] || "🛍️") + '</span>';
+    const price = Number(p.price || 0);
+    const old = Number(p.old ?? p.old_price ?? 0);
+    const discount = old > price && old > 0 ? Math.round((old - price) * 100 / old) : 0;
+    const stock = Number(p.stock);
+    const stockLabel = Number.isFinite(stock) ? (stock > 0 ? "स्टॉक उपलब्ध" : "अभी उपलब्ध नहीं") : "ऑर्डर से पहले पुष्टि";
+    return '<article class="sck-home-product" data-id="' + id + '">' +
+      '<div class="sck-home-product-media">' + media +
+      '<span class="sck-home-stock" style="' + (Number.isFinite(stock) && stock <= 0 ? 'background:#fff0f0;color:#b42318' : '') + '">' + stockLabel + '</span></div>' +
+      '<div class="sck-home-product-body"><b>' + esc(p.name) + '</b>' +
+      '<div class="sck-home-product-price">' + money(price) + (old > price ? '<del>' + money(old) + '</del>' : '') + '</div>' +
+      (discount ? '<span class="sck-home-product-discount">' + discount + '% बचत</span>' : '') +
+      '<div class="sck-home-product-actions"><button type="button" class="sck-home-add" data-action="add" ' +
+      (Number.isFinite(stock) && stock <= 0 ? 'disabled' : '') + '>कार्ट में डालें</button>' +
+      '<button type="button" class="sck-home-view" data-action="view">देखें</button></div></div></article>';
+  }
+
+  function mount() {
+    const home = $("sckViewHome") || document.querySelector("main.wrap");
+    const hero = document.querySelector(".hero");
+    if (!home || !hero) return;
+    let root = $("sckHomeDiscovery");
+    if (!root) {
+      root = document.createElement("section");
+      root.id = "sckHomeDiscovery";
+      root.setAttribute("aria-label", "प्रोडक्ट सुझाव और ऑफर");
+      root.innerHTML =
+        '<section class="sck-home-shelf" id="sckHomePicks">' +
+          '<div class="sck-home-heading"><div><span class="sck-home-eyebrow">SMART PICKS</span>' +
+          '<h2>अभी उपलब्ध प्रोडक्ट</h2><p>स्टोर में मौजूद असली प्रोडक्ट देखें।</p></div>' +
+          '<button type="button" class="sck-home-see-all" data-home-catalog>सभी देखें →</button></div>' +
+          '<div class="sck-home-product-rail" id="sckHomeProductRail" aria-live="polite"></div>' +
+        '</section>' +
+        '<section class="sck-home-shelf" id="sckHomeDeals" hidden>' +
+          '<div class="sck-home-heading"><div><span class="sck-home-eyebrow">REAL OFFERS</span>' +
+          '<h2>आज के ऑफर</h2><p>केवल उन्हीं प्रोडक्ट पर छूट जो कैटलॉग में दर्ज है।</p></div></div>' +
+          '<div class="sck-home-product-rail" id="sckHomeDealsRail"></div>' +
+        '</section>' +
+        '<div class="sck-home-coming" id="sckHomeComing"><span>＋</span><span>' +
+          '<strong>और कैटेगरी जल्द आ रही हैं</strong>नई कैटेगरी तभी दिखेंगी जब उनके वास्तविक प्रोडक्ट जोड़े जाएँगे।</span></div>';
+      const support = $("sckHomeSupportLink");
+      const trust = document.querySelector(".trustbar");
+      const rail = $("sckCategoryRail");
+      const anchor = support || trust || rail || hero;
+      anchor.insertAdjacentElement("afterend", root);
+    }
+
+    const items = validProducts();
+    refreshCategoryRail(items);
+    const available = items.filter((p) => !Number.isFinite(Number(p.stock)) || Number(p.stock) > 0);
+    const picks = $("sckHomeProductRail");
+    if (picks) {
+      picks.innerHTML = available.length
+        ? available.slice(0, 8).map(productMarkup).join("")
+        : '<div class="sck-home-empty">अभी कोई प्रोडक्ट स्टॉक में नहीं है। उपलब्धता अपडेट होने पर यहाँ दिखेगी।</div>';
+    }
+    const deals = items.filter((p) => {
+      const old = Number(p.old ?? p.old_price ?? 0);
+      return old > Number(p.price || 0) && old > 0;
+    });
+    const dealsSection = $("sckHomeDeals");
+    if (dealsSection) {
+      dealsSection.hidden = deals.length === 0;
+      const dealRail = $("sckHomeDealsRail");
+      if (dealRail) dealRail.innerHTML = deals.slice(0, 8).map(productMarkup).join("");
+    }
+  }
+
+  function bindActions() {
+    const root = $("sckHomeDiscovery");
+    if (!root || root.dataset.bound === "1") return;
+    root.dataset.bound = "1";
+    root.addEventListener("click", (event) => {
+      const button = event.target.closest("button[data-action]");
+      if (button) {
+        const card = button.closest("[data-id]");
+        const id = card?.dataset.id;
+        const item = validProducts().find((p) => String(p.id) === String(id));
+        if (!item) return;
+        if (button.dataset.action === "add") {
+          window.addCart?.(id);
+          button.textContent = "जोड़ दिया";
+          button.disabled = true;
+        } else if (typeof window.openDetails === "function") {
+          window.openDetails(id);
+        } else {
+          $("catalog")?.scrollIntoView({behavior:"smooth",block:"start"});
+        }
+      }
+      if (event.target.closest("[data-home-catalog]")) {
+        $("catalog")?.scrollIntoView({behavior:"smooth",block:"start"});
+      }
+    });
+  }
+
+  function init() {
+    enhanceSearch();
+    mount();
+    bindActions();
+    const currentRender = window.renderProducts;
+    if (typeof currentRender === "function" && !currentRender.__sckDiscoveryWrapped) {
+      const wrapped = function(...args) {
+        const result = currentRender.apply(this, args);
+        window.requestAnimationFrame(() => { mount(); bindActions(); });
+        return result;
+      };
+      wrapped.__sckDiscoveryWrapped = true;
+      window.renderProducts = wrapped;
+    }
+    const productList = $("products");
+    if (productList && typeof MutationObserver !== "undefined") {
+      const observer = new MutationObserver(() => { mount(); bindActions(); });
+      observer.observe(productList, {childList:true,subtree:true});
+    }
+    window.addEventListener("sck:page-changed", (event) => {
+      if (event.detail?.page === "home") { mount(); bindActions(); }
+    });
+    window.addEventListener("focus", () => { mount(); bindActions(); });
+  }
+
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init, {once:true});
+  else init();
+})();
