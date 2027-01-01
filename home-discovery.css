@@ -129,3 +129,42 @@
   .sck-home-heading{align-items:flex-start}
   .sck-home-see-all{padding:8px;font-size:10px}
 }
+
+
+/* Discovery layout v2: bring real products directly after categories. */
+#sckCategoryRail button small{
+  min-height:12px;color:#778094;font-size:9px;font-weight:700;line-height:1.15;text-align:center;
+}
+#sckCategoryRail button.is-coming-soon{opacity:.68;cursor:not-allowed}
+#sckCategoryRail button.is-coming-soon span{background:linear-gradient(145deg,#fafafa,#f1f2f7);filter:grayscale(.35)}
+#sckHomeDiscovery{margin:8px 0 16px}
+#sckHomePicks{margin:12px 0 17px}
+#sckHomeDeals{margin:16px 0}
+#sckHomeDiscovery .sck-home-product-rail{padding-bottom:8px}
+#sckHomeDiscovery .sck-home-product{box-shadow:0 5px 18px #1b22400b}
+#sckHomeComing{margin:8px 0 0}
+@media(max-width:700px){
+  .hero{min-height:220px;padding:22px 19px}
+  .hero h1{font-size:30px;line-height:1.08}
+  .hero p{margin-bottom:16px;font-size:13px;line-height:1.45}
+  .hero .btn.gold{padding:11px 17px;font-size:13px}
+  #sckCategoryRail{margin:10px 0 5px;padding:7px 3px 9px;gap:5px}
+  #sckCategoryRail button{gap:4px;padding:5px 2px}
+  #sckCategoryRail button span{width:43px;height:43px;font-size:22px}
+  #sckCategoryRail button b{font-size:9px;line-height:1.2}
+  #sckCategoryRail button small{font-size:8px;min-height:10px}
+  #sckHomeDiscovery{margin:6px 0 13px}
+  #sckHomePicks{margin:10px 0 14px}
+  .sck-home-heading{margin-bottom:9px}
+  .sck-home-heading h2{font-size:18px}
+  .sck-home-product-rail{grid-auto-columns:minmax(150px,46%)}
+  .sck-home-product-media{height:112px}
+  #sckHomeDiscovery .sck-home-product-body{gap:5px;padding:9px}
+  #sckHomeDiscovery .sck-home-product-body b{font-size:11px;min-height:30px}
+  #sckHomeDiscovery .sck-home-product-price{font-size:16px}
+  #sckHomeDiscovery .sck-home-product-actions button{padding:8px 6px;font-size:10px}
+  .trustbar{margin:15px 0 15px;gap:6px}
+  .trustitem{padding:9px 6px}
+  .trustitem b{font-size:10px}
+  .trustitem span{font-size:9px}
+}
