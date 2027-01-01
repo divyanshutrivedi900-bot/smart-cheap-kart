@@ -93,7 +93,7 @@ async function inspectPage(page, name) {
         productRows: $("#adminProducts .adminItem").length,
         replacePhotoButtons: $("#adminProducts [data-edit-image]").length,
         photoStatusRows: $("#adminProducts [data-photo-status]").length,
-        legacyImagePromptButtons: $('#adminProducts button[onclick*="editImageUrl"]') ? 1 : 0,
+        legacyImagePromptButtons: $('#adminProducts button[onclick*="editImageUrl"]').length,
         demoOrderLabels: [...document.querySelectorAll("body *")].filter(el => el.children.length === 0 && /Demo orders|Recent demo orders/i.test(el.textContent || "")).length
       },
       fakeBrandPlaceholder: cards.some(card =>
