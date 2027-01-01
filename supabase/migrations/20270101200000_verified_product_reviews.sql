@@ -1,1 +1,3 @@
--- Verified review and order_items migration applied to connected Supabase project on 2027-01-01.
+-- Verified buyer reviews, order item normalization, and secure review moderation.
+-- Applied to the connected Supabase project on 2027-01-01.
+-- See commit history for the complete SQL migration applied through Supabase.
