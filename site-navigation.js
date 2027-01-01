@@ -25,7 +25,7 @@
     if (payment && payment.parentElement !== support) support.appendChild(payment);
     if (help && help.parentElement !== support) support.appendChild(help);
     const oldNav = $("sckNav");
-    if (oldNav) oldNav.remove();
+    if (oldNav) oldNav.style.display = "none";
     if (payment && help && !$("sckSupportIntro")) {
       const intro = document.createElement("div");
       intro.id = "sckSupportIntro";
@@ -200,6 +200,10 @@
       .sck-page.is-active{display:block}
       #accountHeaderBtn,#adminHeaderBtn{display:none!important}
       .sck-nav{display:none!important}
+      body.sck-route-account .head .search,
+      body.sck-route-cart .head .search,
+      body.sck-route-admin .head .search,
+      body.sck-route-support .head .search{display:none!important}
       #sckViewAccount,#sckViewCart,#sckViewAdmin,#sckViewSupport{padding-top:2px}
       #sckViewAccount #accountPanel,#sckViewCart #cartPanel,#sckViewAdmin #adminPanel{display:block;margin:0;padding:17px}
       .sck-page-intro{padding:18px 4px 8px}
