@@ -51,7 +51,7 @@
     try {
       if (typeof window.authRequest !== "function") throw new Error("Account service abhi ready nahi hai. Page refresh karke dobara try karein.");
       const rows = await window.authRequest(
-        "/rest/v1/orders?select=id,created_at,total_amount,status,items&order=created_at.desc&limit=25",
+        "/rest/v1/orders?select=id,created_at,total_amount,status,items,shipments(id,carrier,tracking_number,tracking_url,shipment_status,estimated_delivery_at,shipment_events(status,title,description,location,occurred_at))&order=created_at.desc&limit=25",
         null, "GET", s.access_token
       );
       if (!Array.isArray(rows)) throw new Error("Orders ka response samajh nahi aaya.");
@@ -82,6 +82,7 @@
             <div class="sck-order-status ${cancelled ? "is-cancelled" : ""}">${esc(label)}</div>
             ${cancelled ? "" : '<div class="sck-order-track">' + steps + '</div>'}
             ${itemText ? '<ul class="sck-order-items">' + itemText + '</ul>' : '<p class="sck-order-note">Item details unavailable for this order.</p>'}
+            ${Array.isArray(order.shipments) && order.shipments.length ? '<section class="sck-shipment-box"><b>Delivery tracking</b>' + order.shipments.map(sh => '<div class="sck-shipment-meta">' + esc(sh.carrier || "Courier pending") + ' · ' + esc(sh.tracking_number || "Tracking ID pending") + (sh.estimated_delivery_at ? ' · Expected ' + esc(new Date(sh.estimated_delivery_at).toLocaleDateString("en-IN")) : '') + (String(sh.tracking_url||"").startsWith("https://") ? ' · <a href="' + esc(sh.tracking_url) + '" target="_blank" rel="noopener noreferrer">Track courier</a>' : '') + '</div>' + '<ol class="sck-shipment-events">' + (Array.isArray(sh.shipment_events) ? sh.shipment_events.slice().sort((a,b)=>new Date(b.occurred_at)-new Date(a.occurred_at)).map(ev=>'<li><b>'+esc(ev.title||ev.status)+'</b><small>'+esc(ev.location||"")+' · '+esc(ev.occurred_at?new Date(ev.occurred_at).toLocaleString("en-IN"):"")+'</small><span>'+esc(ev.description||"")+'</span></li>').join("") : "") + '</ol>').join("") + '</section>' : '<p class="sck-order-note">Courier tracking will appear after the shipment is created.</p>'}
           </article>
         `;
       }).join("");
@@ -95,6 +96,12 @@
   }
   const style = document.createElement("style");
   style.textContent = `
+    .sck-shipment-box{margin-top:12px;padding:10px;border-radius:12px;background:#f6f7fc;border:1px solid #e5e8f2}
+    .sck-shipment-meta{font-size:11px;color:#596176;margin:7px 0}.sck-shipment-meta a{color:#2855bd;font-weight:700}
+    .sck-shipment-events{list-style:none;margin:8px 0 0;padding:0 0 0 13px;border-left:2px solid #d9def0;display:grid;gap:9px}
+    .sck-shipment-events li{display:grid;gap:3px;position:relative;font-size:11px;color:#50596d}
+    .sck-shipment-events li:before{content:"";position:absolute;left:-19px;top:3px;width:9px;height:9px;border-radius:50%;background:#3155bd}
+    .sck-shipment-events small{font-size:10px;color:#7a8292}.sck-shipment-events span{overflow-wrap:anywhere}
     .sck-customer-orders{margin-top:16px;padding-top:15px;border-top:1px solid #e8eaf1}
     .sck-orders-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
     .sck-orders-head strong{display:block;font-size:17px}
