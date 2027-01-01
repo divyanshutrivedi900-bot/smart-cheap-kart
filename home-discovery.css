@@ -168,3 +168,33 @@
   .trustitem b{font-size:10px}
   .trustitem span{font-size:9px}
 }
+
+/* Product media: keep stock status badges separate from the large image placeholder. */
+.sck-home-product-media > .sck-home-product-placeholder{
+  display:grid;
+  place-items:center;
+  width:100%;
+  height:100%;
+  font-size:58px;
+  line-height:1;
+}
+.sck-home-product-media > .sck-home-stock,
+#sckHomeDiscovery .sck-home-product-media > .sck-home-stock{
+  display:inline-flex;
+  width:auto;
+  height:auto;
+  min-height:0;
+  position:absolute;
+  left:8px;
+  bottom:8px;
+  z-index:2;
+  padding:4px 7px;
+  border-radius:20px;
+  font-size:9px !important;
+  line-height:1.2 !important;
+  letter-spacing:0;
+  white-space:nowrap;
+}
+.sck-home-product-media img{object-fit:contain}
+#sckHomePicks[hidden],#sckHomeDeals[hidden]{display:none !important}
+.sck-offer-photo > .sck-offer-product-placeholder{font-size:58px}
