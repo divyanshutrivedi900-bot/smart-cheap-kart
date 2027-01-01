@@ -23,7 +23,7 @@
   }
   function addUI() {
     const account = $("accountPanel");
-    if (!account || $("sckCustomerOrders")) return;
+    if (!account || account.dataset.sckAccountConsole === "1" || $("sckCustomerOrders")) return;
     const section = document.createElement("section");
     section.id = "sckCustomerOrders";
     section.className = "sck-customer-orders";
