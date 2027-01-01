@@ -181,7 +181,7 @@
 
   async function verifyAdmin(session) {
     if (!session) return false;
-    if (window.__SCK_IS_ADMIN === true) return true;
+    if (window.__SCK_IS_ADMIN === true) { isAdmin = true; return true; }
     if (roleCheckRunning) return isAdmin;
     roleCheckRunning = true;
     roleCheckedFor = session.user.id;
