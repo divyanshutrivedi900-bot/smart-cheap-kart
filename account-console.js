@@ -101,11 +101,11 @@
     $("logoutButton").addEventListener("click", () => window.signOut?.());
     $("sckSaveProfile").addEventListener("click", saveProfile);
     $("sckAcOrdersShortcut").addEventListener("click", () => {
-      $("sckAcOrderList")?.scrollIntoView({behavior:"smooth",block:"center"});
+      window.sckNavigate?.("orders");
       loadOrders();
     });
     $("sckAcWishlistShortcut").addEventListener("click", () => {
-      $("sckAcWishlistList")?.scrollIntoView({behavior:"smooth",block:"center"});
+      window.sckNavigate?.("wishlist");
       renderWishlist();
     });
     $("sckAcRefreshOrders").addEventListener("click", loadOrders);
@@ -291,7 +291,7 @@
     target.innerHTML = '<p class="sck-ac-muted">Loading your orders…</p>';
     try {
       const rows = await window.authRequest(
-        "/rest/v1/orders?select=id,created_at,total_amount,status&order=created_at.desc&limit=5",
+        "/rest/v1/orders?select=id,created_at,total_amount,status,items&order=created_at.desc&limit=50",
         null, "GET", session.access_token
       );
       if (!Array.isArray(rows) || rows.length === 0) {
@@ -300,7 +300,8 @@
       }
       target.innerHTML = rows.map(order => {
         const date = order.created_at ? new Date(order.created_at).toLocaleDateString("en-IN") : "Date unavailable";
-        return '<article class="sck-ac-order"><div><b>Order #' + esc(String(order.id).slice(0, 8).toUpperCase()) + '</b><small>' + esc(date) + '</small></div><div><strong>' + money(order.total_amount) + '</strong><em>' + esc(order.status || "Pending") + '</em></div></article>';
+        const items = Array.isArray(order.items) ? order.items.length : 0;
+        return '<article class="sck-ac-order"><div><b>Order #' + esc(String(order.id).slice(0, 8).toUpperCase()) + '</b><small>' + esc(date) + (items ? ' · ' + items + ' item(s)' : '') + '</small></div><div><strong>' + money(order.total_amount) + '</strong><em>' + esc(order.status || "Pending") + '</em></div></article>';
       }).join("");
     } catch (error) {
       target.innerHTML = '<p class="sck-ac-muted">Orders could not load: ' + esc(error.message || "Please retry.") + '</p>';
@@ -316,8 +317,40 @@
     const list = $("sckAcWishlistList");
     if (!list) return;
     const allProducts = typeof products !== "undefined" ? products : [];
-    const names = ids.map(id => allProducts.find(p => String(p.id) === String(id))?.name || "Saved product");
-    list.textContent = names.length ? names.join(" · ") : "Your wishlist is empty. Save products using the heart button.";
+    const saved = ids.map(id => allProducts.find(p => String(p.id) === String(id))).filter(Boolean);
+    if (!ids.length) {
+      list.innerHTML = '<div class="sck-wishlist-empty"><span>♡</span><b>Your wishlist is empty</b><small>Save products from Home to see them here.</small></div>';
+    } else {
+      list.innerHTML = saved.map(p => {
+        const photo = String(p.image_url || "");
+        const validPhoto = photo.startsWith("https://") || photo.startsWith("http://");
+        const media = validPhoto
+          ? '<img src="' + esc(photo) + '" alt="' + esc(p.name) + '" loading="lazy">'
+          : '<span>' + esc(p.emoji || "🛍️") + '</span>';
+        return '<article class="sck-wishlist-item" data-id="' + esc(p.id) + '"><div class="sck-wishlist-photo">' + media + '</div><div class="sck-wishlist-info"><b>' + esc(p.name) + '</b><strong>' + money(p.price) + '</strong><small>' + esc(p.cat || "Shopping") + '</small><div><button type="button" data-action="cart">Add to cart</button><button type="button" data-action="remove">Remove</button></div></div></article>';
+      }).join("") || '<p class="sck-ac-muted">Saved products are not loaded yet. Refresh the page and open Wishlist again.</p>';
+    }
+    if (!list.dataset.sckWishlistBound) {
+      list.addEventListener("click", event => {
+        const button = event.target.closest("button[data-action]");
+        if (!button) return;
+        const card = button.closest("[data-id]");
+        const id = card?.dataset.id;
+        if (!id) return;
+        if (button.dataset.action === "cart") {
+          window.addCart?.(id);
+          button.textContent = "Added";
+          button.disabled = true;
+        } else {
+          let current = [];
+          try { current = JSON.parse(localStorage.getItem("sck_wishlist") || "[]"); } catch (_) {}
+          current = Array.isArray(current) ? current.filter(x => String(x) !== String(id)) : [];
+          localStorage.setItem("sck_wishlist", JSON.stringify(current));
+          renderWishlist();
+        }
+      });
+      list.dataset.sckWishlistBound = "1";
+    }
   }
 
   async function renderAccount() {
@@ -352,7 +385,7 @@
       $("sckAcRole").textContent = "Customer account · Administrator";
       $("sckAcAdmin").hidden = false;
     }
-    await Promise.all([loadProfile(),loadOrders()]);
+    await loadProfile();
   }
 
   function bindAuthRefresh() {
@@ -385,6 +418,8 @@
   }
 
   window.sckRefreshAccount = renderAccount;
+  window.sckRefreshOrders = loadOrders;
+  window.sckRefreshWishlist = renderWishlist;
 
   function init() {
     installStyles();
