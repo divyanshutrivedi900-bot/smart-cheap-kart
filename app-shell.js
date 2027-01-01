@@ -60,7 +60,7 @@
     const accountButton = $("accountHeaderBtn");
     if (adminButton) { adminButton.style.display = "none"; adminButton.setAttribute("aria-hidden", "true"); }
     const adminPanel = $("adminPanel");
-    if (adminPanel) adminPanel.style.display = "none";
+    if (adminPanel && !document.body.classList.contains("sck-route-admin")) adminPanel.style.display = "none";
     isAdmin = false;
     window.__SCK_IS_ADMIN = false;
 
