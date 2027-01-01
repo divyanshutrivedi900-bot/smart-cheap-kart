@@ -87,8 +87,8 @@
     const id = esc(p.id);
     const image = String(p.image_url || "").trim();
     const media = image.startsWith("https://")
-      ? '<img src="' + esc(image) + '" alt="' + esc(p.name) + '" width="360" height="360" loading="lazy" decoding="async" onerror="this.onerror=null;this.outerHTML=String.fromCodePoint(128722)">'
-      : '<span aria-hidden="true">' + esc(p.emoji || categoryIcons[p.cat] || "🛍️") + '</span>';
+      ? '<img data-product-image="true" src="' + esc(image) + '" alt="' + esc(p.name) + '" width="360" height="360" loading="lazy" decoding="async">'
+      : '<span class="sck-home-product-placeholder" aria-hidden="true">' + esc(p.emoji || categoryIcons[p.cat || p.category] || "🛍️") + '</span>';
     const price = Number(p.price || 0);
     const old = Number(p.old ?? p.old_price ?? 0);
     const discount = old > price && old > 0 ? Math.round((old - price) * 100 / old) : 0;
@@ -138,11 +138,15 @@
     const items = validProducts();
     refreshCategoryRail(items);
     const available = items.filter((p) => !Number.isFinite(Number(p.stock)) || Number(p.stock) > 0);
+    const picksSection = $("sckHomePicks");
     const picks = $("sckHomeProductRail");
+    // Do not repeat a tiny catalogue in both Smart Picks and Popular Products.
+    const showSmartPicks = available.length >= 4;
+    if (picksSection) picksSection.hidden = !showSmartPicks;
     if (picks) {
-      picks.innerHTML = available.length
-        ? available.slice(0, 8).map(productMarkup).join("")
-        : '<div class="sck-home-empty">अभी कोई प्रोडक्ट स्टॉक में नहीं है। उपलब्धता अपडेट होने पर यहाँ दिखेगी।</div>';
+      picks.innerHTML = showSmartPicks
+        ? available.slice(0, Math.min(6, available.length)).map(productMarkup).join("")
+        : "";
     }
     const deals = items.filter((p) => {
       const old = Number(p.old ?? p.old_price ?? 0);
@@ -183,7 +187,54 @@
     });
   }
 
+  function bindImageFallbacks() {
+    if (document.documentElement.dataset.sckImageFallbacks === "1") return;
+    document.documentElement.dataset.sckImageFallbacks = "1";
+    document.addEventListener("error", (event) => {
+      const image = event.target;
+      if (!(image instanceof HTMLImageElement)) return;
+      const media = image.closest(".sck-home-product-media, .photo, .sck-offer-photo");
+      if (!media) return;
+      const card = image.closest("[data-id]");
+      const name = image.alt || card?.querySelector("h3, b")?.textContent || "";
+      const product = validProducts().find((p) =>
+        (card?.dataset.id && String(p.id) === String(card.dataset.id)) ||
+        (name && String(p.name || "").trim() === String(name).trim())
+      );
+      const icon = product?.emoji || categoryIcons[product?.cat || product?.category] || "🛍️";
+      if (media.classList.contains("sck-home-product-media")) {
+        const fallback = document.createElement("span");
+        fallback.className = "sck-home-product-placeholder";
+        fallback.setAttribute("aria-hidden", "true");
+        fallback.textContent = icon;
+        image.replaceWith(fallback);
+      } else if (media.classList.contains("sck-offer-photo")) {
+        const fallback = document.createElement("span");
+        fallback.className = "sck-offer-product-placeholder";
+        fallback.setAttribute("aria-hidden", "true");
+        fallback.textContent = icon;
+        image.replaceWith(fallback);
+      } else {
+        const fallback = document.createElement("div");
+        fallback.className = "photo-placeholder";
+        const mark = document.createElement("span");
+        mark.textContent = icon;
+        const brand = document.createElement("small");
+        brand.textContent = "SMART CHEAP KART";
+        fallback.append(mark, brand);
+        image.replaceWith(fallback);
+      }
+    }, true);
+  }
+
+  window.sckGoShopNow = function() {
+    const picks = $("sckHomePicks");
+    const target = picks && !picks.hidden ? picks : $("catalog");
+    target?.scrollIntoView({behavior:"smooth",block:"start"});
+  };
+
   function init() {
+    bindImageFallbacks();
     enhanceSearch();
     mount();
     bindActions();
