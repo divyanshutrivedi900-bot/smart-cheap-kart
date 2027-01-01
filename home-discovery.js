@@ -87,7 +87,7 @@
     const id = esc(p.id);
     const image = String(p.image_url || "").trim();
     const media = image.startsWith("https://")
-      ? '<img src="' + esc(image) + '" alt="' + esc(p.name) + '" width="360" height="360" loading="lazy" decoding="async">'
+      ? '<img src="' + esc(image) + '" alt="' + esc(p.name) + '" width="360" height="360" loading="lazy" decoding="async" onerror="this.onerror=null;this.style.display=\'none\';this.parentElement.insertAdjacentHTML(\'beforeend\',\'<span>🛍️</span>\')">'
       : '<span aria-hidden="true">' + esc(p.emoji || categoryIcons[p.cat] || "🛍️") + '</span>';
     const price = Number(p.price || 0);
     const old = Number(p.old ?? p.old_price ?? 0);
