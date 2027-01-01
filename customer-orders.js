@@ -58,6 +58,7 @@
         null, "GET", s.access_token
       );
       if (!Array.isArray(rows)) throw new Error("Orders ka response samajh nahi aaya.");
+      result.dataset.loaded = "1";
       if (!rows.length) {
         result.innerHTML = '<div class="sck-orders-empty"><span>📦</span><b>Abhi koi order nahi hai</b><small>Jab aap order place karenge, uska status yahan dikhega.</small></div>';
         return;
@@ -143,4 +144,7 @@
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", addUI);
   else addUI();
   setTimeout(addUI, 900);
+  setInterval(() => {
+    if (document.visibilityState === "visible" && session() && $("sckOrdersResult")?.dataset.loaded === "1") loadOrders();
+  }, 60000);
 })();
