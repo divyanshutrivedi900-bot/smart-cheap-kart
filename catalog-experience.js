@@ -107,7 +107,8 @@
     const min=state.min===""?null:Number(state.min),max=state.max===""?null:Number(state.max);
     if((min!==null&&(!Number.isFinite(min)||min<0))||(max!==null&&(!Number.isFinite(max)||max<0))){alert("Enter a valid non-negative price.");return;}
     if(min!==null&&max!==null&&min>max){alert("Minimum price maximum price se zyada nahi ho sakti.");return;}
-    window.setCat?.("All");
+    if(typeof category!=="undefined")category="All";
+    window.renderCats?.();
     togglePanel(false);
     renderCatalog();
   }
@@ -270,7 +271,8 @@
     window.renderProducts=renderCatalog;
     window.sckOpenProduct=openProduct;window.openDetails=openProduct;
     $("search")?.addEventListener("input",renderCatalog);
-    window.addEventListener("popstate",()=>{readUrlState();if($("sckMinV2")){$("sckMinV2").value=state.min;$("sckMaxV2").value=state.max;$("sckStockV2").checked=state.stock;$("sckSaleV2").checked=state.sale;$("sckSortSelectV2").value=state.sort;buildCategoryChecks();}renderCatalog();restoreFromUrl();});
+    window.addEventListener("popstate",()=>{readUrlState();if(typeof category!=="undefined")category=state.categories.length===1?state.categories[0]:"All";if($("sckMinV2")){$("sckMinV2").value=state.min;$("sckMaxV2").value=state.max;$("sckStockV2").checked=state.stock;$("sckSaleV2").checked=state.sale;$("sckSortSelectV2").value=state.sort;buildCategoryChecks();window.renderCats?.();}renderCatalog();restoreFromUrl();});
+    document.addEventListener("error",(event)=>{const img=event.target;if(!(img instanceof HTMLImageElement)||!img.closest("#sckProductDetailV2"))return;const wrap=img.closest(".sck-product-gallery-main");if(!wrap)return;const fallback=document.createElement("div");fallback.className="sck-product-placeholder sck-product-placeholder-large";fallback.textContent=iconFor(activeProduct||{});img.replaceWith(fallback);},true);
     const priorLoad=window.loadSupabaseProducts;
     if(typeof priorLoad==="function"&&!priorLoad.__sckCatalogV2){
       const wrapped=async function(...args){const r=await priorLoad.apply(this,args);renderCatalog();return r;};
