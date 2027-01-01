@@ -10,7 +10,7 @@ create or replace function public.admin_update_shipment_details(
 )
 returns uuid
 language plpgsql
-security definer
+security invoker
 set search_path = ''
 as $function$
 declare
