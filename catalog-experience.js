@@ -280,7 +280,24 @@
     const id=new URLSearchParams(location.search).get("product");
     if(id){const p=productById(id);if(p)openProduct(id);}
   }
+  function enforceSupportedSearchPrompt() {
+    const input=$("search");
+    if(!input)return;
+    const prompt="प्रोडक्ट या कैटेगरी खोजें...";
+    input.placeholder=prompt;
+    input.setAttribute("aria-label",prompt);
+    if(!document.documentElement.dataset.sckSearchPromptGuard){
+      document.documentElement.dataset.sckSearchPromptGuard="1";
+      const observer=new MutationObserver(()=>{
+        if(input.placeholder!==prompt)input.placeholder=prompt;
+        if(input.getAttribute("aria-label")!==prompt)input.setAttribute("aria-label",prompt);
+      });
+      observer.observe(input,{attributes:true,attributeFilter:["placeholder","aria-label"]});
+    }
+  }
+
   function init() {
+    enforceSupportedSearchPrompt();
     readUrlState();
     if(typeof category!=="undefined")category=state.categories.length===1?state.categories[0]:"All";
     mountToolbar();
@@ -368,6 +385,7 @@
       window.loadSupabaseProducts=wrapped;
     }
     window.addEventListener("sck:page-changed",(event)=>{
+      enforceSupportedSearchPrompt();
       if(event.detail?.page==="home"){
         mountToolbar();
         window.renderProducts=renderCatalog;
