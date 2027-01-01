@@ -28,7 +28,7 @@
 
   async function loadInventoryProducts() {
     const response = await fetch(
-      SUPABASE_URL + "/rest/v1/products?select=id,name,description,price,old_price,category,image_url,stock,is_active&is_active=eq.true",
+      SUPABASE_URL + "/rest/v1/products?select=id,name,description,price,old_price,category,image_url,gallery_images,stock,is_active,created_at&is_active=eq.true",
       { headers: { apikey: SUPABASE_KEY, Authorization: "Bearer " + SUPABASE_KEY } }
     );
     if (!response.ok) throw new Error("Supabase products request failed (" + response.status + ")");
@@ -43,6 +43,8 @@
       is_active: Boolean(p.is_active),
       emoji: "🛍️",
       image_url: p.image_url || "",
+      gallery_images: Array.isArray(p.gallery_images) ? p.gallery_images : [],
+      created_at: p.created_at || null,
       desc: p.description || "Smart choice"
     })));
     renderCats();
