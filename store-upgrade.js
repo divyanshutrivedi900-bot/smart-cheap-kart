@@ -14,41 +14,5 @@ function assistant(){if(byId("sckAssistant"))return;const panel=document.createE
 function refresh(){decorateCards();addNav();assistant()}
 const priorLoad=window.loadSupabaseProducts;if(typeof priorLoad==="function")window.loadSupabaseProducts=async function(){await priorLoad();refresh()};
 if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",refresh);else refresh();setTimeout(refresh,1200);
-/* Catalog polish: hide internal demo entries and provide customer sorting. */
-let sckSortMode="recommended";
-function setupCatalogSort(){
-  const count=byId("resultCount");
-  const section=count?.closest(".section");
-  if(!section||byId("sckSort"))return;
-  const wrap=document.createElement("label");
-  wrap.id="sckSort";
-  wrap.style.cssText="display:flex;align-items:center;gap:7px;font-size:12px;color:#72798b";
-  wrap.innerHTML='Sort <select aria-label="Sort products" style="border:1px solid #e2e3ed;border-radius:9px;background:#fff;padding:8px;color:#20243a"><option value="recommended">Recommended</option><option value="price-low">Price: low to high</option><option value="price-high">Price: high to low</option><option value="name">Name: A to Z</option></select>';
-  section.appendChild(wrap);
-  wrap.querySelector("select").value=sckSortMode;
-  wrap.querySelector("select").addEventListener("change",e=>{sckSortMode=e.target.value;window.renderProducts?.()});
-}
-const sckRenderBase=window.renderProducts;
-if(typeof sckRenderBase==="function"){
-  window.renderProducts=function(){
-    const original=products.slice();
-    const visible=original.filter(p=>!/^test product$/i.test(String(p.name||"").trim())&&!/demo product/i.test(String(p.name||"")));
-    if(sckSortMode==="price-low")visible.sort((a,b)=>Number(a.price)-Number(b.price));
-    else if(sckSortMode==="price-high")visible.sort((a,b)=>Number(b.price)-Number(a.price));
-    else if(sckSortMode==="name")visible.sort((a,b)=>String(a.name||"").localeCompare(String(b.name||"")));
-    products.splice(0,products.length,...visible);
-    try{sckRenderBase();}finally{products.splice(0,products.length,...original);}
-    decorateCards();
-  };
-}
-const sckRefreshCatalog=window.renderProducts;
-function refreshCatalogPolish(){setupCatalogSort();sckRefreshCatalog?.();}
-const sckPriorLoad=window.loadSupabaseProducts;
-if(typeof sckPriorLoad==="function"){
-  window.loadSupabaseProducts=async function(){await sckPriorLoad();refreshCatalogPolish();};
-}
-if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",refreshCatalogPolish);
-else refreshCatalogPolish();
-setTimeout(refreshCatalogPolish,1400);
-
+// Catalogue filtering and sorting are provided by catalog-experience.js.
 })();
