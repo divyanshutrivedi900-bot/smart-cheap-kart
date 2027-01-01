@@ -143,7 +143,11 @@
       if (heading) heading.textContent = "Popular products";
     }
 
-    window.scrollTo({ top: 0, behavior: "instant" });
+    if (target === "categories" || target === "offers") {
+      window.setTimeout(() => $("catalog")?.scrollIntoView({behavior:"smooth",block:"start"}), 30);
+    } else {
+      window.scrollTo({ top: 0, behavior: "instant" });
+    }
     window.dispatchEvent(new CustomEvent("sck:page-changed", {detail:{page:target}}));
   }
 
