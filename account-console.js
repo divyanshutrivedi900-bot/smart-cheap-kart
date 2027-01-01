@@ -43,7 +43,7 @@
           <button type="button" class="sck-ac-secondary" id="sckAcSignup">Create account</button>
         </div>
         <button type="button" class="sck-ac-link" id="sckAcForgot">Forgot password?</button>
-        <div id="authStatus" class="sck-ac-status" role="status" aria-live="polite"></div>
+        <div id="authStatus" class="sck-ac-status" role="status" aria-live="polite"></div><span id="authUserLabel" hidden></span>
       </section>
 
       <section class="sck-ac-member" id="sckAcMember" hidden>
