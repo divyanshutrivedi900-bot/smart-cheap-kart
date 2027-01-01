@@ -145,15 +145,16 @@
   }
 
   function showSplash() {
-    if ($("sckSplash")) return;
-    const splash = document.createElement("div");
-    splash.id = "sckSplash";
-    splash.innerHTML = '<div class="sck-splash-brand"><div class="sck-splash-mark">SK</div><b>SMART <span>CHEAP</span> KART</b><small>Shop smart. Save more.</small><i></i></div>';
-    document.body.appendChild(splash);
-    window.setTimeout(() => {
+    const splash = $("sckSplash");
+    if (!splash || splash.dataset.sckStarted === "1") return;
+    splash.dataset.sckStarted = "1";
+    const dismiss = () => {
       splash.classList.add("sck-splash-hide");
-      window.setTimeout(() => splash.remove(), 450);
-    }, 1000);
+      document.documentElement.classList.remove("sck-booting");
+      window.setTimeout(() => splash.remove(), 380);
+    };
+    // Initial HTML splash is visible before the storefront; never inject a late overlay.
+    window.setTimeout(dismiss, 720);
   }
 
   function buildBottomBar() {
