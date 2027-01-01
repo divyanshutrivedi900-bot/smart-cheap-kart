@@ -11,7 +11,7 @@
       page.id = id;
       page.className = "sck-page";
       page.setAttribute("aria-label", title);
-      $("main")?.appendChild(page);
+      document.querySelector("main.wrap")?.appendChild(page);
     }
     return page;
   }
@@ -307,7 +307,7 @@
         .sck-main-icon i{position:absolute;right:-12px;top:-5px;display:none;min-width:17px;height:17px;place-items:center;padding:0 3px;border-radius:20px;background:#e54852;color:#fff;font-size:9px;font-style:normal}
         #accountPanel,#cartPanel,#adminPanel{scroll-margin-top:10px;scroll-margin-bottom:110px}
         #sckViewSupport,#sckViewOrders,#sckViewWishlist{padding-bottom:18px}
-        .sck-offers-photo{height:140px}
+        .sck-offer-photo{height:140px}
       }
     `;
     document.head.appendChild(style);
