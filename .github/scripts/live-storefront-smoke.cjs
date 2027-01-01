@@ -1,0 +1,188 @@
+const { chromium } = require("playwright");
+const fs = require("node:fs");
+const path = require("node:path");
+
+const base = process.env.SCK_BASE_URL || "https://divyanshutrived9-bot.github.io/smart-cheap-kart/";
+const runId = process.env.QA_RUN_ID || String(Date.now());
+const artifactDir = path.join(process.cwd(), "artifacts");
+fs.mkdirSync(artifactDir, { recursive: true });
+
+function assert(condition, message) {
+  if (!condition) throw new Error(message);
+}
+
+async function inspectPage(page, name) {
+  const pageErrors = [];
+  const consoleErrors = [];
+  const assetFailures = [];
+  page.on("pageerror", error => pageErrors.push(error.message));
+  page.on("console", message => {
+    if (message.type() === "error") consoleErrors.push(message.text());
+  });
+  page.on("response", response => {
+    const url = response.url();
+    if (response.status() >= 400 &&
+        (url.includes("github.io/smart-cheap-kart/") || /\.(js|css)(\?|$)/i.test(url))) {
+      assetFailures.push({ status: response.status(), url });
+    }
+  });
+
+  const response = await page.goto(base + "?live_qa=" + runId, {
+    waitUntil: "domcontentloaded",
+    timeout: 90000
+  });
+  assert(response && response.ok(), name + ": public Pages returned " + (response?.status() ?? "no response"));
+
+  await page.waitForFunction(() =>
+    window.sckProductsLoadState === "ready" ||
+    window.sckProductsLoadState === "error", null, { timeout: 60000 });
+  await page.waitForTimeout(1800);
+
+  const report = await page.evaluate(() => {
+    const $ = selector => document.querySelector(selector);
+    const $$ = selector => [...document.querySelectorAll(selector)];
+    const cards = $$("#products .sck-product-card");
+    const images = cards.flatMap(card => [...card.querySelectorAll("img")]).map(img => ({
+      src: img.currentSrc || img.src,
+      complete: img.complete,
+      naturalWidth: img.naturalWidth,
+      alt: img.alt
+    }));
+    return {
+      title: document.title,
+      readyState: document.readyState,
+      loadState: window.sckProductsLoadState,
+      productCards: cards.length,
+      productNames: cards.map(card => card.querySelector("h3")?.textContent?.trim()),
+      legacyControls: {
+        oldFilterToolbar: $("#sckCatalogFilterTools") !== null,
+        oldFilterButton: $("#sckFilterToggle") !== null,
+        oldSort: $("#sckSort") !== null,
+        oldFilterScript: $$('script[src*="catalog-controls.js"]').length
+      },
+      newControls: {
+        filterToolbar: $$("#sckCatalogToolsV2").length,
+        filterButton: $$("#sckFilterOpenV2").length,
+        sortSelect: $$("#sckSortSelectV2").length
+      },
+      navigation: {
+        main: $$("#sckMainBottomBar").length,
+        legacyMarket: $$("#sckMarketBottomBar").length,
+        oldApp: $$("#sckBottomBar").length
+      },
+      fakeBrandPlaceholder: cards.some(card =>
+        [...card.querySelectorAll("small")].some(el => /SMART CHEAP KART/i.test(el.textContent))
+      ),
+      missingPhotoFallbacks: cards.filter(card => !card.querySelector("img")).length,
+      images,
+      splashPresent: $("#sckSplash") !== null,
+      splashVisible: Boolean($("#sckSplash") && getComputedStyle($("#sckSplash")).display !== "none" &&
+        getComputedStyle($("#sckSplash")).opacity !== "0"),
+      searchPlaceholder: $("#search")?.placeholder || "",
+      headerHeight: $(".head")?.getBoundingClientRect().height || 0,
+      cssHeaderOffset: getComputedStyle(document.documentElement).getPropertyValue("--sck-sticky-header-offset").trim(),
+      cssBottomSpace: getComputedStyle(document.documentElement).getPropertyValue("--sck-bottom-content-space").trim()
+    };
+  });
+
+  assert(report.loadState === "ready", name + ": Supabase catalogue did not load");
+  assert(report.productCards > 0, name + ": no real product cards rendered");
+  assert(report.legacyControls.oldFilterToolbar === false &&
+         report.legacyControls.oldFilterButton === false &&
+         report.legacyControls.oldSort === false &&
+         report.legacyControls.oldFilterScript === 0,
+    name + ": duplicate legacy filters/sort controls remain");
+  assert(report.newControls.filterToolbar === 1 &&
+         report.newControls.filterButton === 1 &&
+         report.newControls.sortSelect === 1,
+    name + ": new catalogue filters/sort should appear exactly once");
+  assert(report.navigation.main === 1 &&
+         report.navigation.legacyMarket === 0 &&
+         report.navigation.oldApp === 0,
+    name + ": duplicate bottom navigation detected");
+  assert(report.fakeBrandPlaceholder === false, name + ": generic shop-logo placeholder appears on product images");
+  assert(!/ब्रांड/i.test(report.searchPlaceholder), name + ": search placeholder advertises an unsupported brand filter");
+  assert(report.splashVisible === false, name + ": splash overlay remained visible after startup");
+
+  await page.evaluate(() => {
+    const target = document.querySelector("#catalog");
+    target?.scrollIntoView({ block: "start", behavior: "instant" });
+  });
+  await page.waitForTimeout(300);
+  const anchor = await page.evaluate(() => {
+    const header = document.querySelector(".head")?.getBoundingClientRect();
+    const catalog = document.querySelector("#catalog")?.getBoundingClientRect();
+    return { headerBottom: header?.bottom ?? 0, catalogTop: catalog?.top ?? -999 };
+  });
+  assert(anchor.catalogTop >= anchor.headerBottom - 3,
+    name + ": catalogue heading is obscured by sticky header (" + JSON.stringify(anchor) + ")");
+
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  await page.waitForTimeout(300);
+  const footer = await page.evaluate(() => {
+    const foot = document.querySelector("footer.foot")?.getBoundingClientRect();
+    const nav = document.querySelector("#sckMainBottomBar")?.getBoundingClientRect();
+    return {
+      footerBottom: foot?.bottom ?? 0,
+      navTop: nav?.top ?? window.innerHeight,
+      overlaps: Boolean(foot && nav && foot.bottom > nav.top + 4 && foot.top < nav.bottom)
+    };
+  });
+  assert(footer.overlaps === false,
+    name + ": footer is hidden behind fixed bottom navigation (" + JSON.stringify(footer) + ")");
+
+  await page.screenshot({
+    path: path.join(artifactDir, name + "-full.png"),
+    fullPage: true,
+    animations: "disabled"
+  });
+
+  const brokenImages = report.images.filter(image => image.complete && image.naturalWidth === 0);
+  assert(brokenImages.length === 0, name + ": product image(s) failed to load: " + JSON.stringify(brokenImages));
+  assert(pageErrors.length === 0, name + ": JavaScript runtime errors: " + pageErrors.join(" | "));
+  assert(assetFailures.length === 0, name + ": failed first-party JS/CSS assets: " + JSON.stringify(assetFailures));
+
+  const output = {
+    name,
+    url: page.url(),
+    report,
+    anchor,
+    footer,
+    pageErrors,
+    consoleErrors,
+    assetFailures
+  };
+  fs.writeFileSync(path.join(artifactDir, name + "-report.json"), JSON.stringify(output, null, 2));
+  console.log(JSON.stringify(output, null, 2));
+  return output;
+}
+
+(async () => {
+  const browser = await chromium.launch({ headless: true, args: ["--no-sandbox"] });
+  let failures = [];
+  try {
+    const mobile = await browser.newPage({ viewport: { width: 393, height: 852 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+    try {
+      await inspectPage(mobile, "mobile");
+    } catch (error) {
+      failures.push("mobile: " + error.stack);
+      await mobile.screenshot({ path: path.join(artifactDir, "mobile-failure.png"), fullPage: true }).catch(() => {});
+    }
+    const desktop = await browser.newPage({ viewport: { width: 1365, height: 900 }, deviceScaleFactor: 1 });
+    try {
+      await inspectPage(desktop, "desktop");
+    } catch (error) {
+      failures.push("desktop: " + error.stack);
+      await desktop.screenshot({ path: path.join(artifactDir, "desktop-failure.png"), fullPage: true }).catch(() => {});
+    }
+  } finally {
+    await browser.close();
+  }
+  fs.writeFileSync(path.join(artifactDir, "summary.json"), JSON.stringify({ failures }, null, 2));
+  if (failures.length) {
+    console.error(failures.join("\n\n"));
+    process.exitCode = 1;
+  } else {
+    console.log("LIVE STOREFRONT BROWSER QA: PASS");
+  }
+})();
