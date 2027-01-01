@@ -82,18 +82,18 @@ async function inspectPage(page, name) {
         sortSelect: $$("#sckSortSelectV2").length
       },
       navigation: {
-        main: $("#sckMainBottomBar").length,
-        legacyMarket: $("#sckMarketBottomBar").length,
-        oldApp: $("#sckBottomBar").length
+        main: $$("#sckMainBottomBar").length,
+        legacyMarket: $$("#sckMarketBottomBar").length,
+        oldApp: $$("#sckBottomBar").length
       },
       adminImageTools: {
         adminPanelPresent: $("#adminPanel") !== null,
         productImageUrlInputPresent: $("#pimage") !== null,
-        newProductUploadButton: $("#sckImageUploadButton").length,
-        productRows: $("#adminProducts .adminItem").length,
-        replacePhotoButtons: $("#adminProducts [data-edit-image]").length,
-        photoStatusRows: $("#adminProducts [data-photo-status]").length,
-        legacyImagePromptButtons: $('#adminProducts button[onclick*="editImageUrl"]').length,
+        newProductUploadButton: $$("#sckImageUploadButton").length,
+        productRows: $$("#adminProducts .adminItem").length,
+        replacePhotoButtons: $$("#adminProducts [data-edit-image]").length,
+        photoStatusRows: $$("#adminProducts [data-photo-status]").length,
+        legacyImagePromptButtons: $$('#adminProducts button[onclick*="editImageUrl"]').length,
         demoOrderLabels: [...document.querySelectorAll("body *")].filter(el => el.children.length === 0 && /Demo orders|Recent demo orders/i.test(el.textContent || "")).length
       },
       fakeBrandPlaceholder: cards.some(card =>
