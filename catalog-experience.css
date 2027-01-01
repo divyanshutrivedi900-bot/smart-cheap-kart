@@ -110,3 +110,14 @@ body.sck-product-modal-open{overflow:hidden}
  .sck-product-actions{gap:5px}
  .sck-product-actions button{font-size:10px;padding:7px 3px}
 }
+/* Clear live-catalogue loading and retry states; no fake/demo products are shown. */
+.sck-catalog-status{
+  grid-column:1/-1;min-height:155px;display:grid;justify-items:center;align-content:center;gap:9px;
+  padding:22px;border:1px solid #e6e8f0;border-radius:17px;background:#fff;text-align:center;color:#30364b
+}
+.sck-catalog-status small{font-size:12px;color:#7a8191;line-height:1.5}
+.sck-catalog-spinner{width:27px;height:27px;border:3px solid #e9e7fa;border-top-color:#5948d8;border-radius:50%;animation:sckCatalogSpin .8s linear infinite}
+@keyframes sckCatalogSpin{to{transform:rotate(360deg)}}
+.sck-catalog-status.is-error{border-color:#f0d0d0;background:#fffafa}
+.sck-catalog-status button{border:0;border-radius:10px;background:#25294f;color:#fff;padding:10px 16px;font-weight:800}
+@media(prefers-reduced-motion:reduce){.sck-catalog-spinner{animation:none}}
