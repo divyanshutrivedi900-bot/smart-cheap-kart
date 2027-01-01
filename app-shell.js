@@ -1,0 +1,326 @@
+(() => {
+  "use strict";
+  const $ = (id) => document.getElementById(id);
+  const getSession = () => {
+    try {
+      const s = JSON.parse(localStorage.getItem("sck_auth_session") || "null");
+      return s && s.access_token && s.user && s.user.id ? s : null;
+    } catch (_) { return null; }
+  };
+  const saveSession = (s) => {
+    localStorage.setItem("sck_auth_session", JSON.stringify(s));
+    if (typeof window.refreshAuthUI === "function") window.refreshAuthUI();
+  };
+
+  // Keep Supabase sessions working after the short-lived access token expires.
+  const rawAuthRequest = window.authRequest;
+  if (typeof rawAuthRequest === "function") {
+    let refreshing = null;
+    window.authRequest = async function(path, body, method = "POST", token = null) {
+      try {
+        return await rawAuthRequest(path, body, method, token);
+      } catch (error) {
+        const isExpired = /401|unauthorized|jwt expired|invalid claim/i.test(String(error?.message || error));
+        const current = getSession();
+        if (!isExpired || !current?.refresh_token || refreshing) {
+          if (refreshing && isExpired) {
+            await refreshing;
+            const updated = getSession();
+            if (updated?.access_token) return rawAuthRequest(path, body, method, updated.access_token);
+          }
+          throw error;
+        }
+        refreshing = rawAuthRequest(
+          "/auth/v1/token?grant_type=refresh_token",
+          { refresh_token: current.refresh_token },
+          "POST",
+          null
+        ).then((updated) => {
+          if (!updated?.access_token) throw new Error("Session refresh response invalid.");
+          saveSession(updated);
+          return updated;
+        }).finally(() => { refreshing = null; });
+        try {
+          const updated = await refreshing;
+          return await rawAuthRequest(path, body, method, updated.access_token);
+        } catch (refreshError) {
+          throw new Error("Login session expire ho gaya. Kripya dobara login karein. " + (refreshError?.message || ""));
+        }
+      }
+    };
+  }
+
+  let isAdmin = false;
+  let accountSyncRun = 0;
+  async function syncAccountUI() {
+    const run = ++accountSyncRun;
+    const session = getSession();
+    const adminButton = $("adminHeaderBtn");
+    const accountButton = $("accountHeaderBtn");
+    if (adminButton) adminButton.style.display = "none";
+    isAdmin = false;
+
+    if (!session) {
+      if (accountButton) accountButton.textContent = "Login / Account";
+      updateAccountSummary(null, false);
+      return;
+    }
+
+    if (accountButton) accountButton.textContent = "My Account";
+    let validUser = false;
+    try {
+      if (typeof window.authRequest === "function") {
+        const user = await window.authRequest("/auth/v1/user", null, "GET", session.access_token);
+        validUser = Boolean(user?.id && String(user.id) === String(session.user.id));
+      }
+    } catch (error) {
+      if (/session expire|refresh/i.test(String(error?.message || error))) {
+        updateAccountSummary(null, false, "Login session expire ho gaya. Dobara login karein.");
+        if (accountButton) accountButton.textContent = "Login / Account";
+        return;
+      }
+      validUser = false;
+    }
+    if (run !== accountSyncRun) return;
+    if (!validUser) {
+      updateAccountSummary(null, false, "Login verify nahi ho paaya. Dobara login karein.");
+      if (accountButton) accountButton.textContent = "Login / Account";
+      return;
+    }
+
+    try {
+      const rows = await window.authRequest(
+        "/rest/v1/admin_users?user_id=eq." + encodeURIComponent(session.user.id) + "&select=user_id",
+        null, "GET", session.access_token
+      );
+      isAdmin = Array.isArray(rows) && rows.some((row) => String(row.user_id) === String(session.user.id));
+    } catch (_) {
+      isAdmin = false;
+    }
+    if (run !== accountSyncRun) return;
+    if (adminButton) adminButton.style.display = isAdmin ? "" : "none";
+    updateAccountSummary(session, isAdmin);
+    updateBottomAccount(session);
+  }
+
+  function updateAccountSummary(session, admin, message) {
+    const account = $("accountPanel");
+    if (!account) return;
+    let summary = $("sckAccountSummary");
+    if (!summary) {
+      summary = document.createElement("div");
+      summary.id = "sckAccountSummary";
+      summary.className = "sck-account-summary";
+      const firstRow = account.querySelector(".row");
+      if (firstRow) firstRow.insertAdjacentElement("afterend", summary);
+      else account.prepend(summary);
+    }
+    if (!session) {
+      summary.innerHTML = '<span class="sck-account-avatar">👤</span><div><b>Welcome to Smart Cheap Kart</b><small>' +
+        (message ? escapeHTML(message) : "Login karke orders aur account details dekhein.") +
+        '</small></div><span class="sck-account-pill">Guest</span>';
+      return;
+    }
+    summary.innerHTML = '<span class="sck-account-avatar">👤</span><div><b>' + escapeHTML(session.user.email || "Customer") +
+      '</b><small>Signed in · ' + (admin ? "Admin account" : "Customer account") +
+      (message ? " · " + escapeHTML(message) : "") + '</small></div><span class="sck-account-pill">' +
+      (admin ? "Admin" : "Customer") + '</span>';
+  }
+  function updateBottomAccount(session) {
+    const label = $("sckBottomAccountLabel");
+    if (label) label.textContent = session ? "Account" : "Login";
+  }
+  function escapeHTML(value) {
+    return String(value ?? "").replace(/[&<>"']/g, (c) => ({
+      "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
+    }[c]));
+  }
+
+  function showSplash() {
+    if ($("sckSplash")) return;
+    const splash = document.createElement("div");
+    splash.id = "sckSplash";
+    splash.innerHTML = '<div class="sck-splash-brand"><div class="sck-splash-mark">SK</div><b>SMART <span>CHEAP</span> KART</b><small>Shop smart. Save more.</small><i></i></div>';
+    document.body.appendChild(splash);
+    window.setTimeout(() => {
+      splash.classList.add("sck-splash-hide");
+      window.setTimeout(() => splash.remove(), 450);
+    }, 1000);
+  }
+
+  function buildBottomBar() {
+    if ($("sckBottomBar")) return;
+    const bar = document.createElement("nav");
+    bar.id = "sckBottomBar";
+    bar.className = "sck-bottom-bar";
+    bar.setAttribute("aria-label", "Main navigation");
+    bar.innerHTML = `
+      <button type="button" data-tab="home" aria-label="Home">
+        <span class="sck-tab-icon">⌂</span><small>Home</small>
+      </button>
+      <button type="button" data-tab="categories" aria-label="Categories">
+        <span class="sck-tab-icon">▦</span><small>Categories</small>
+      </button>
+      <button type="button" data-tab="cart" aria-label="Cart" class="sck-cart-tab">
+        <span class="sck-tab-icon">🛒<i id="sckBottomCartCount">0</i></span><small>Cart</small>
+      </button>
+      <button type="button" data-tab="account" aria-label="Login and Account">
+        <span class="sck-tab-icon">♙</span><small id="sckBottomAccountLabel">Login</small>
+      </button>`;
+    document.body.appendChild(bar);
+    bar.addEventListener("click", (event) => {
+      const button = event.target.closest("button[data-tab]");
+      if (!button) return;
+      const tab = button.dataset.tab;
+      setActiveTab(tab);
+      if (tab === "home") {
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      } else if (tab === "categories") {
+        $("catalog")?.scrollIntoView({ behavior: "smooth", block: "start" });
+      } else if (tab === "cart") {
+        if (typeof window.toggleCart === "function") window.toggleCart();
+      } else if (tab === "account") {
+        if (typeof window.toggleAccount === "function") window.toggleAccount();
+        syncAccountUI();
+      }
+    });
+    window.addEventListener("scroll", updateActiveFromScroll, { passive: true });
+    updateCartBadge();
+    updateBottomAccount(getSession());
+  }
+  function setActiveTab(tab) {
+    document.querySelectorAll("#sckBottomBar button").forEach((button) => {
+      const active = button.dataset.tab === tab;
+      button.classList.toggle("is-active", active);
+      button.setAttribute("aria-current", active ? "page" : "false");
+    });
+  }
+  function updateActiveFromScroll() {
+    const catalog = $("catalog");
+    if (catalog && catalog.getBoundingClientRect().top < 170) setActiveTab("categories");
+    else if (window.scrollY < 200) setActiveTab("home");
+  }
+  function updateCartBadge() {
+    const count = Number($("cartCount")?.textContent || 0);
+    const badge = $("sckBottomCartCount");
+    if (badge) {
+      badge.textContent = count > 99 ? "99+" : String(count);
+      badge.style.display = count ? "grid" : "none";
+    }
+  }
+
+  function addAccountStatusAndLoginUX() {
+    const account = $("accountPanel");
+    if (!account || $("sckLoginHint")) return;
+    const hint = document.createElement("p");
+    hint.id = "sckLoginHint";
+    hint.className = "sck-login-hint";
+    hint.textContent = "Apne orders dekhne, delivery status check karne aur checkout karne ke liye login karein.";
+    const firstRow = account.querySelector(".row");
+    if (firstRow) firstRow.insertAdjacentElement("afterend", hint);
+    account.querySelector("#authEmail")?.setAttribute("autocomplete", "username");
+    account.querySelector("#authPassword")?.setAttribute("autocomplete", "current-password");
+    const password = $("authPassword");
+    if (password && !$("sckPasswordToggle")) {
+      const toggle = document.createElement("button");
+      toggle.id = "sckPasswordToggle";
+      toggle.type = "button";
+      toggle.className = "sck-password-toggle";
+      toggle.textContent = "Show password";
+      toggle.addEventListener("click", () => {
+        const show = password.type === "password";
+        password.type = show ? "text" : "password";
+        toggle.textContent = show ? "Hide password" : "Show password";
+      });
+      password.insertAdjacentElement("afterend", toggle);
+    }
+  }
+
+  function wrapAuthActions() {
+    for (const method of ["signIn", "signUp", "signOut"]) {
+      const original = window[method];
+      if (typeof original !== "function" || original.__sckWrapped) continue;
+      const wrapped = async function(...args) {
+        const result = await original.apply(this, args);
+        await syncAccountUI();
+        return result;
+      };
+      wrapped.__sckWrapped = true;
+      window[method] = wrapped;
+    }
+    const priorRefresh = window.refreshAuthUI;
+    if (typeof priorRefresh === "function" && !priorRefresh.__sckWrapped) {
+      const wrappedRefresh = function(...args) {
+        const result = priorRefresh.apply(this, args);
+        syncAccountUI();
+        return result;
+      };
+      wrappedRefresh.__sckWrapped = true;
+      window.refreshAuthUI = wrappedRefresh;
+    }
+  }
+
+  function installStyles() {
+    if ($("sckAppShellStyle")) return;
+    const style = document.createElement("style");
+    style.id = "sckAppShellStyle";
+    style.textContent = `
+      #sckSplash{position:fixed;inset:0;z-index:9999;display:grid;place-items:center;background:linear-gradient(145deg,#171b35,#30286c 68%,#5444cf);color:#fff;opacity:1;transition:opacity .4s ease}
+      #sckSplash.sck-splash-hide{opacity:0;pointer-events:none}
+      .sck-splash-brand{display:grid;justify-items:center;gap:12px;animation:sckSplashRise .65s ease both}
+      .sck-splash-mark{width:82px;height:82px;display:grid;place-items:center;border:2px solid #ffca69;border-radius:24px;background:#fff1;color:#ffca69;font-size:30px;font-weight:950;letter-spacing:-2px;box-shadow:0 16px 45px #090b2080}
+      .sck-splash-brand>b{font-size:21px;letter-spacing:.6px}.sck-splash-brand>b span{color:#ffca69}
+      .sck-splash-brand>small{color:#d9d8f1;font-size:12px;letter-spacing:1px}
+      .sck-splash-brand>i{display:block;width:80px;height:3px;background:#ffffff30;border-radius:5px;overflow:hidden;position:relative}
+      .sck-splash-brand>i:after{content:"";position:absolute;inset:0;background:#ffca69;transform-origin:left;animation:sckSplashLoad 1s ease both}
+      @keyframes sckSplashRise{from{opacity:0;transform:translateY(12px) scale(.96)}to{opacity:1;transform:none}}
+      @keyframes sckSplashLoad{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+      .sck-account-summary{display:flex;align-items:center;gap:10px;padding:13px;margin:12px 0;border:1px solid #e8eaf1;border-radius:14px;background:#f8f8fd;min-width:0}
+      .sck-account-avatar{width:39px;height:39px;flex:0 0 39px;display:grid;place-items:center;background:#eeecff;border-radius:50%;font-size:20px}
+      .sck-account-summary>div{min-width:0;flex:1}.sck-account-summary b{display:block;overflow-wrap:anywhere;font-size:13px}.sck-account-summary small{display:block;color:#788093;font-size:11px;margin-top:2px}
+      .sck-account-pill{font-size:10px;font-weight:850;border-radius:18px;padding:5px 8px;background:#e9f8ef;color:#087b43}
+      .sck-login-hint{font-size:12px;color:#737b8c;line-height:1.45;margin:8px 0 13px}
+      .sck-password-toggle{border:0;background:transparent;color:#5345c5;font-size:11px;font-weight:750;padding:6px 2px;cursor:pointer}
+      .sck-bottom-bar{display:none}
+      body{padding-bottom:env(safe-area-inset-bottom)}
+      @media(max-width:700px){
+        body{padding-bottom:calc(70px + env(safe-area-inset-bottom))}
+        .sck-bottom-bar{position:fixed;z-index:80;left:0;right:0;bottom:0;display:grid;grid-template-columns:repeat(4,1fr);height:calc(64px + env(safe-area-inset-bottom));padding:5px 7px calc(5px + env(safe-area-inset-bottom));background:#fff;border-top:1px solid #e7e9f0;box-shadow:0 -7px 22px #171b350d}
+        .sck-bottom-bar button{border:0;background:transparent;color:#757d90;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font:inherit;min-width:0;cursor:pointer}
+        .sck-bottom-bar button.is-active{color:#5446c9}
+        .sck-tab-icon{height:25px;min-width:27px;position:relative;display:grid;place-items:center;font-size:22px;line-height:1;font-weight:800}
+        .sck-bottom-bar small{font-size:10px;font-weight:700}
+        .sck-bottom-bar button.is-active small{font-weight:900}
+        .sck-tab-icon i{position:absolute;top:-5px;right:-11px;min-width:16px;height:16px;padding:0 3px;display:none;place-items:center;border-radius:12px;background:#ef9c25;color:#fff;font-size:9px;font-style:normal}
+        .sck-float{bottom:calc(78px + env(safe-area-inset-bottom))!important}
+        .sck-assist{bottom:calc(138px + env(safe-area-inset-bottom))!important;max-height:64vh}
+        #accountPanel,#cartPanel,#adminPanel{scroll-margin-bottom:85px}
+      }
+    `;
+    document.head.appendChild(style);
+  }
+
+  function init() {
+    installStyles();
+    showSplash();
+    buildBottomBar();
+    addAccountStatusAndLoginUX();
+    wrapAuthActions();
+    syncAccountUI();
+    const cart = $("cartCount");
+    if (cart && !cart.dataset.sckWatch) {
+      new MutationObserver(updateCartBadge).observe(cart, { childList:true, characterData:true, subtree:true });
+      cart.dataset.sckWatch = "1";
+    }
+    if (typeof window.refreshAuthUI === "function") {
+      const email = $("authEmail");
+      if (email) email.addEventListener("change", addAccountStatusAndLoginUX);
+    }
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);
+  else init();
+  window.addEventListener("storage", (event) => {
+    if (event.key === "sck_auth_session") syncAccountUI();
+  });
+  window.addEventListener("focus", syncAccountUI);
+})();
