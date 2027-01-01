@@ -10,7 +10,7 @@
 </style><link rel="stylesheet" href="premium-store.css?v=3">
 </head><body>
 <div class="top">🎉 Smart deals, everyday savings · Welcome to Smart Cheap Kart</div>
-<header class="head"><div class="bar"><div class="logo">SMART <b>CHEAP</b> KART</div><div class="search"><input id="search" placeholder="Search products, brands and more..." oninput="renderProducts()"></div><button class="btn dark" onclick="toggleCart()">🛒 Cart <span id="cartCount">0</span></button><button class="btn light" onclick="toggleAccount()">Account</button><button class="btn light" onclick="toggleAdmin()">Admin</button></div></header>
+<header class="head"><div class="bar"><div class="logo">SMART <b>CHEAP</b> KART</div><div class="search"><input id="search" placeholder="Search products, brands and more..." oninput="renderProducts()"></div><button class="btn dark" onclick="toggleCart()">🛒 Cart <span id="cartCount">0</span></button><button id="accountHeaderBtn" class="btn light" onclick="toggleAccount()">Login / Account</button><button id="adminHeaderBtn" class="btn light" style="display:none" onclick="toggleAdmin()" aria-hidden="true">Admin</button></div></header>
 <main class="wrap">
 <section class="hero"><div><div class="tag">SMART SHOPPING STARTS HERE</div><h1>Har kharidaari,<br><span style="color:#ffca69">sabse kifayati!</span></h1><p>Electronics, fashion, home essentials aur bahut kuch — ek hi jagah.</p><button class="btn gold" onclick="document.getElementById('catalog').scrollIntoView({behavior:'smooth'})">Shop now →</button></div><div class="heroArt">🛍️</div></section>
 <section class="trustbar" aria-label="Shopping features"><div class="trustitem"><div class="trusticon">💬</div><div><b>WhatsApp Order</b><span>Direct order confirmation</span></div></div><div class="trustitem"><div class="trusticon">💵</div><div><b>Cash on Delivery</b><span>Pay when delivered</span></div></div><div class="trustitem"><div class="trusticon">🛍️</div><div><b>Easy Shopping</b><span>Browse and add to cart</span></div></div></section>
@@ -170,5 +170,5 @@ async function loadSupabaseProducts(){
 }
 
 loadSupabaseProducts();
-</script><script src="store-upgrade.js"></script><script src="customer-orders.js?v=1"></script><script src="inventory-admin.js?v=1"></script>
+</script><script src="store-upgrade.js"></script><script src="customer-orders.js?v=1"></script><script src="inventory-admin.js?v=1"></script><script src="app-shell.js?v=1"></script>
 </body></html>
