@@ -57,7 +57,7 @@
     });
     $("sckProfileWishlist").addEventListener("click", () => {
       const ids = (() => { try { return JSON.parse(localStorage.getItem("sck_wishlist") || "[]"); } catch (_) { return []; }})();
-      const names = ids.map(id => (window.products || []).find(p => String(p.id) === String(id))?.name).filter(Boolean);
+      const names = ids.map(id => (typeof products !== "undefined" ? products : []).find(p => String(p.id) === String(id))?.name).filter(Boolean);
       $("sckDeliveryDetailsText").textContent = names.length ? "Saved products: " + names.join(", ") : "Aapki wishlist abhi khaali hai. Product par ♡ Save dabayein.";
       $("sckDeliveryDetailsText").scrollIntoView({behavior:"smooth",block:"nearest"});
     });
