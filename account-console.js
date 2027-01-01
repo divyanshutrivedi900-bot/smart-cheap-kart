@@ -215,10 +215,32 @@
       );
       const row = Array.isArray(rows) ? rows[0] : null;
       profileExists = Boolean(row);
-      $("sckProfileFullName").value = row?.full_name || "";
-      $("sckProfilePhone").value = row?.phone || "";
-      $("sckProfileAddress").value = row?.address || "";
-      if (status) status.textContent = row ? "Profile loaded from your account." : "Profile not saved yet. Add your details and save.";
+      let displayRow = row;
+      let loadedFromOrder = false;
+      if (!displayRow) {
+        // Reuse this customer's own latest order as a prefill; do not create a profile until Save is pressed.
+        const previousOrders = await window.authRequest(
+          "/rest/v1/orders?select=customer_name,phone,shipping_address&order=created_at.desc&limit=1",
+          null, "GET", session.access_token
+        );
+        const latest = Array.isArray(previousOrders) ? previousOrders[0] : null;
+        if (latest) {
+          displayRow = {
+            full_name: latest.customer_name || "",
+            phone: latest.phone || "",
+            address: latest.shipping_address || ""
+          };
+          loadedFromOrder = true;
+        }
+      }
+      $("sckProfileFullName").value = displayRow?.full_name || "";
+      $("sckProfilePhone").value = displayRow?.phone || "";
+      $("sckProfileAddress").value = displayRow?.address || "";
+      if (status) status.textContent = row
+        ? "Profile loaded from your account."
+        : loadedFromOrder
+          ? "Details were prefilled from your latest order. Save profile to keep them here."
+          : "Profile not saved yet. Add your details and save.";
     } catch (error) {
       if (status) status.textContent = "Profile load failed: " + (error.message || "Please retry.");
     } finally {
@@ -361,6 +383,8 @@
     });
     document.addEventListener("sck:session-cleared", renderAccount);
   }
+
+  window.sckRefreshAccount = renderAccount;
 
   function init() {
     installStyles();
