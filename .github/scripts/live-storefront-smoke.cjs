@@ -7,8 +7,9 @@ const runId = process.env.QA_RUN_ID || String(Date.now());
 const artifactDir = path.join(process.cwd(), "artifacts");
 fs.mkdirSync(artifactDir, { recursive: true });
 
+let assertionFailures = [];
 function assert(condition, message) {
-  if (!condition) throw new Error(message);
+  if (!condition) assertionFailures.push(message);
 }
 
 async function inspectPage(page, name) {
@@ -38,6 +39,7 @@ async function inspectPage(page, name) {
     window.sckProductsLoadState === "error", null, { timeout: 60000 });
   await page.waitForTimeout(1800);
 
+  assertionFailures = [];
   const report = await page.evaluate(() => {
     const $ = selector => document.querySelector(selector);
     const $$ = selector => [...document.querySelectorAll(selector)];
@@ -101,7 +103,7 @@ async function inspectPage(page, name) {
          report.navigation.oldApp === 0,
     name + ": duplicate bottom navigation detected");
   assert(report.fakeBrandPlaceholder === false, name + ": generic shop-logo placeholder appears on product images");
-  assert(!/ब्रांड/i.test(report.searchPlaceholder), name + ": search placeholder advertises an unsupported brand filter");
+  assert(report.searchPlaceholder === "प्रोडक्ट या कैटेगरी खोजें...", name + ": unsupported search placeholder: " + JSON.stringify(report.searchPlaceholder));
   assert(report.splashVisible === false, name + ": splash overlay remained visible after startup");
 
   await page.evaluate(() => {
@@ -150,10 +152,12 @@ async function inspectPage(page, name) {
     footer,
     pageErrors,
     consoleErrors,
-    assetFailures
+    assetFailures,
+    assertionFailures
   };
   fs.writeFileSync(path.join(artifactDir, name + "-report.json"), JSON.stringify(output, null, 2));
   console.log(JSON.stringify(output, null, 2));
+  if(assertionFailures.length)throw new Error(name + ": " + assertionFailures.join(" | "));
   return output;
 }
 
