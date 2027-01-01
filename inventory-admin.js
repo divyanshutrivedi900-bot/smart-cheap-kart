@@ -151,6 +151,38 @@
         const p = products[index];
         if (!p) return;
         const info = row.querySelector(".muted");
+        if (info && !row.querySelector("[data-photo-status]")) {
+          const photoBox = document.createElement("span");
+          photoBox.dataset.photoStatus = "1";
+          photoBox.className = "sck-admin-photo-status";
+          const imageUrl = String(p.image_url || "").trim();
+          let safeImageUrl = "";
+          try {
+            const parsed = new URL(imageUrl);
+            if (parsed.protocol === "https:") safeImageUrl = parsed.href;
+          } catch (_) {}
+          if (safeImageUrl) {
+            const thumb = document.createElement("img");
+            thumb.src = safeImageUrl;
+            thumb.alt = "Main photo for " + p.name;
+            thumb.loading = "lazy";
+            thumb.width = 42;
+            thumb.height = 42;
+            thumb.addEventListener("error", () => {
+              thumb.remove();
+              photoBox.append("Photo URL could not load · upload a replacement");
+              photoBox.classList.add("is-missing");
+            }, { once: true });
+            photoBox.appendChild(thumb);
+            const label = document.createElement("small");
+            label.textContent = "Main photo saved";
+            photoBox.appendChild(label);
+          } else {
+            photoBox.textContent = "Main photo missing · upload required";
+            photoBox.classList.add("is-missing");
+          }
+          info.insertAdjacentElement("afterend", photoBox);
+        }
         if (info && !info.dataset.stockAdded) {
           info.textContent += " · Stock: " + Number(p.stock ?? 0);
           info.dataset.stockAdded = "1";
@@ -160,9 +192,10 @@
           const imageButton = document.createElement("button");
           imageButton.className = "btn light small";
           imageButton.type = "button";
-          imageButton.textContent = "Update image";
+          imageButton.textContent = "Upload / replace photo";
           imageButton.dataset.editImage = String(p.id);
-          imageButton.addEventListener("click", () => updateProductImage(p.id));
+          imageButton.setAttribute("aria-label", "Upload or replace main photo for " + p.name);
+          imageButton.addEventListener("click", () => updateProductImage(p.id, imageButton));
           actions.appendChild(imageButton);
         }
         if (actions && !actions.querySelector("[data-edit-gallery]")) {
@@ -191,20 +224,32 @@
     };
   }
 
-  async function updateProductImage(id) {
+  async function updateProductImage(id, button) {
     const p = products.find((item) => String(item.id) === String(id));
     if (!p) return;
-    const url = prompt("Product image ka public HTTPS URL daalein. Behtar: pehle Upload product image se file upload karein.", p.image_url || "");
-    if (url === null) return;
-    const clean = url.trim();
-    if (clean && !/^https:\/\//i.test(clean)) { alert("Image URL https:// se shuru hona chahiye."); return; }
-    const s = getSession();
-    if (!s?.access_token) { alert("Admin session expire ho gaya. Dobara login karein."); return; }
-    try {
-      await authRequest("/rest/v1/products?id=eq." + encodeURIComponent(id), { image_url: clean || null }, "PATCH", s.access_token);
-      await loadInventoryProducts();
-      alert("Product image update ho gayi.");
-    } catch (error) { alert("Image update nahi hui: " + (error.message || "Unknown error")); }
+    if (typeof window.sckUploadProductImage !== "function") {
+      alert("Photo uploader abhi load nahi hua. Page refresh karke dobara try karein.");
+      return;
+    }
+    const input = document.createElement("input");
+    input.type = "file";
+    input.accept = "image/jpeg,image/png,image/webp,image/avif";
+    input.setAttribute("aria-label", "Choose replacement product photo");
+    input.addEventListener("change", async () => {
+      const file = input.files?.[0];
+      if (!file) return;
+      if (button) { button.disabled = true; button.textContent = "Uploading…"; }
+      try {
+        await window.sckUploadProductImage(file, id);
+        await loadInventoryProducts();
+        alert("Main product photo securely uploaded and linked to this product.");
+      } catch (error) {
+        alert("Product photo update nahi hui: " + (error.message || "Unknown error"));
+      } finally {
+        if (button?.isConnected) { button.disabled = false; button.textContent = "Upload / replace photo"; }
+      }
+    });
+    input.click();
   }
 
   const priorAddProduct = window.addProduct;
@@ -274,7 +319,7 @@
   }
 
   const style = document.createElement("style");
-  style.textContent = ".sck-stock-label{letter-spacing:.1px}.adminGrid{grid-template-columns:repeat(auto-fit,minmax(120px,1fr))}.adminItem{flex-wrap:wrap}.adminItem>span:last-child{display:flex;flex-wrap:wrap;gap:5px;justify-content:flex-end}@media(max-width:600px){.adminItem>span:last-child{justify-content:flex-start}.adminGrid{grid-template-columns:repeat(2,minmax(0,1fr))}}";
+  style.textContent = ".sck-stock-label{letter-spacing:.1px}.adminGrid{grid-template-columns:repeat(auto-fit,minmax(120px,1fr))}.adminItem{flex-wrap:wrap}.adminItem>span:last-child{display:flex;flex-wrap:wrap;gap:5px;justify-content:flex-end}.sck-admin-photo-status{display:flex;align-items:center;gap:7px;margin-top:6px;font-size:10px;color:#087b43}.sck-admin-photo-status img{width:42px;height:42px;object-fit:contain;border-radius:7px;background:#f4f5fb;border:1px solid #e5e7ef}.sck-admin-photo-status.is-missing{color:#a16207;font-weight:750}@media(max-width:600px){.adminItem>span:last-child{justify-content:flex-start}.adminGrid{grid-template-columns:repeat(2,minmax(0,1fr))}.sck-admin-photo-status{flex-wrap:wrap}}";
   document.head.appendChild(style);
 
   const originalLoad = window.loadSupabaseProducts;
