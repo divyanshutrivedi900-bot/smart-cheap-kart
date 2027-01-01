@@ -65,8 +65,13 @@
       }
       result.innerHTML = rows.map((order) => {
         const shipmentStatus = Array.isArray(order.shipments) && order.shipments[0] ? order.shipments[0].shipment_status : null;
-        const [label, step] = statusInfo(shipmentStatus || order.status);
+        const effectiveStatus = String(shipmentStatus || order.status || "pending").toLowerCase();
+        const [label, step] = statusInfo(effectiveStatus);
         const cancelled = ["cancelled","returned"].includes(String(order.status || "").toLowerCase());
+        const isRto = ["rto_initiated","rto_in_transit"].includes(effectiveStatus);
+        const trackingSteps = isRto
+          ? [{name:"Return started",done:true},{name:"Returning",done:effectiveStatus==="rto_in_transit"},{name:"Returned",done:false}]
+          : ["Placed","Confirmed","Shipped","Delivered"].map((name,i)=>({name,done:!cancelled && step>=i+1}));
         const date = order.created_at ? new Date(order.created_at).toLocaleString("en-IN", { dateStyle:"medium", timeStyle:"short" }) : "Date unavailable";
         let items = [];
         try { items = Array.isArray(order.items) ? order.items : []; } catch (_) {}
@@ -85,7 +90,7 @@
               <strong>${money(order.total_amount)}</strong>
             </div>
             <div class="sck-order-status ${cancelled ? "is-cancelled" : ""}">${esc(label)}</div>
-            ${cancelled ? "" : '<div class="sck-order-track">' + steps + '</div>'}
+            ${cancelled ? "" : '<div class="sck-order-track ' + (isRto ? 'is-return' : '') + '">' + trackingSteps.map(item => '<div class="sck-track-step ' + (item.done ? 'is-done' : '') + '"><i></i><span>' + item.name + '</span></div>').join('') + '</div>'}
             ${itemText ? '<ul class="sck-order-items">' + itemText + '</ul>' : '<p class="sck-order-note">Item details unavailable for this order.</p>'}
             ${Array.isArray(order.shipments) && order.shipments.length ? '<section class="sck-shipment-box"><b>Delivery tracking</b>' + order.shipments.map(sh => '<div class="sck-shipment-meta">' + esc(sh.carrier || "Courier pending") + ' · ' + esc(sh.tracking_number || "Tracking ID pending") + (sh.estimated_delivery_at ? ' · Expected ' + esc(new Date(sh.estimated_delivery_at).toLocaleDateString("en-IN")) : '') + (String(sh.tracking_url||"").startsWith("https://") ? ' · <a href="' + esc(sh.tracking_url) + '" target="_blank" rel="noopener noreferrer">Track courier</a>' : '') + '</div>' + '<ol class="sck-shipment-events">' + (Array.isArray(sh.shipment_events) ? sh.shipment_events.slice().sort((a,b)=>new Date(b.occurred_at)-new Date(a.occurred_at)).map(ev=>'<li><b>'+esc(ev.title||ev.status)+'</b><small>'+esc(ev.location||"")+' · '+esc(ev.occurred_at?new Date(ev.occurred_at).toLocaleString("en-IN"):"")+'</small><span>'+esc(ev.description||"")+'</span></li>').join("") : "") + '</ol>').join("") + '</section>' : '<p class="sck-order-note">Courier tracking will appear after the shipment is created.</p>'}
           </article>
@@ -122,7 +127,11 @@
     .sck-order-top>strong{white-space:nowrap;font-size:17px;color:#20243a}
     .sck-order-status{display:inline-block;margin-top:10px;padding:5px 10px;border-radius:20px;background:#eaf8ef;color:#087b43;font-size:11px;font-weight:800}
     .sck-order-status.is-cancelled{background:#fff0f0;color:#b52f3a}
-    .sck-order-track{display:grid;grid-template-columns:repeat(4,1fr);gap:3px;margin:14px 0 10px}
+    .sck-order-track{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:3px;margin:14px 0 10px}
+    .sck-order-track.is-return{grid-template-columns:repeat(3,minmax(0,1fr))}
+    .sck-order-track.is-return .sck-track-step.is-done{color:#a34a16}
+    .sck-order-track.is-return .sck-track-step.is-done i{background:#e58a35;box-shadow:0 0 0 1px #e58a35}
+    .sck-order-track.is-return .sck-track-step.is-done:before{background:#e58a35}
     .sck-track-step{position:relative;display:grid;justify-items:center;gap:5px;color:#a0a5b2;font-size:9px;text-align:center}
     .sck-track-step:before{content:"";position:absolute;height:2px;background:#e4e6ed;left:-50%;right:50%;top:5px}
     .sck-track-step:first-child:before{display:none}
