@@ -32,6 +32,7 @@
     or:{title:"ସୁରକ୍ଷିତ ଚେକଆଉଟ୍",details:"ଡେଲିଭରି ବିବରଣୀ",name:"ପୂର୍ଣ୍ଣ ନାମ",phone:"ମୋବାଇଲ୍ ନମ୍ବର",address:"ଘର / ଫ୍ଲାଟ୍, ରାସ୍ତା, ଅଞ୍ଚଳ, ଚିହ୍ନ, ସହର ଓ ରାଜ୍ୟ",addressHint:"ସମ୍ପୂର୍ଣ୍ଣ ଡେଲିଭରି ଠିକଣା ଲେଖନ୍ତୁ",pin:"୬ ଅଙ୍କର PIN କୋଡ୍",pinHint:"ଯଥା 226001",summary:"ଅର୍ଡର ସାରାଂଶ",subtotal:"ଉତ୍ପାଦର ମୋଟ (ଡେଲିଭରି ବାଦ)",note:"ଉତ୍ପାଦ ମୂଲ୍ୟ ଓ ଷ୍ଟକ୍ ଯାଞ୍ଚ ହୁଏ। ଡେଲିଭରି ଶୁଳ୍କ ସ୍ୱୟଂଚାଳିତ ଭାବେ ଗଣନା ହୁଏନାହିଁ; ଅର୍ଡର ପୂର୍ବରୁ ଷ୍ଟୋର ସହ ନିଶ୍ଚିତ କରନ୍ତୁ। କେବଳ କ୍ୟାଶ୍ ଅନ୍ ଡେଲିଭରି।",place:"ଅର୍ଡର କରନ୍ତୁ · କ୍ୟାଶ୍ ଅନ୍ ଡେଲିଭରି"},
     pa:{title:"ਸੁਰੱਖਿਅਤ ਚੈਕਆਉਟ",details:"ਡਿਲਿਵਰੀ ਵੇਰਵੇ",name:"ਪੂਰਾ ਨਾਮ",phone:"ਮੋਬਾਈਲ ਨੰਬਰ",address:"ਘਰ / ਫਲੈਟ, ਗਲੀ, ਇਲਾਕਾ, ਨਿਸ਼ਾਨੀ, ਸ਼ਹਿਰ ਅਤੇ ਰਾਜ",addressHint:"ਪੂਰਾ ਡਿਲਿਵਰੀ ਪਤਾ ਭਰੋ",pin:"6 ਅੰਕਾਂ ਦਾ ਪਿਨ ਕੋਡ",pinHint:"ਜਿਵੇਂ 226001",summary:"ਆਰਡਰ ਦਾ ਵੇਰਵਾ",subtotal:"ਉਤਪਾਦਾਂ ਦਾ ਕੁੱਲ (ਡਿਲਿਵਰੀ ਤੋਂ ਬਿਨਾਂ)",note:"ਉਤਪਾਦਾਂ ਦੀ ਕੀਮਤ ਅਤੇ ਸਟਾਕ ਜਾਂਚਿਆ ਜਾਂਦਾ ਹੈ। ਡਿਲਿਵਰੀ ਖਰਚਾ ਆਪਣੇ ਆਪ ਨਹੀਂ ਗਿਣਿਆ ਜਾਂਦਾ; ਆਰਡਰ ਤੋਂ ਪਹਿਲਾਂ ਸਟੋਰ ਤੋਂ ਪੁਸ਼ਟੀ ਕਰੋ। ਸਿਰਫ਼ ਕੈਸ਼ ਆਨ ਡਿਲਿਵਰੀ।",place:"ਆਰਡਰ ਕਰੋ · ਕੈਸ਼ ਆਨ ਡਿਲਿਵਰੀ"}
   };
+  const productCountSuffix={hi:" प्रोडक्ट",en:" products",bn:"টি পণ্য",te:" ఉత్పత్తులు",mr:" उत्पादने",ta:" பொருட்கள்",ur:" مصنوعات",gu:" ઉત્પાદનો",kn:" ಉತ್ಪನ್ನಗಳು",ml:" ഉൽപ്പന്നങ്ങൾ",or:" ଉତ୍ପାଦ",pa:" ਉਤਪਾਦ"};
   const categoryKeys={All:"all",Electronics:"electronics",Fashion:"fashion",Beauty:"beauty","Home & Kitchen":"home",Grocery:"grocery",Sports:"sports",Accessories:"accessories"};
   const current=()=>{try{return localStorage.getItem("sck_preferences_v1")&&JSON.parse(localStorage.getItem("sck_preferences_v1")).language||"hi"}catch(_){return"hi"}};
   let scheduled=false;
@@ -51,7 +52,10 @@
     set("label[for='sckDeliveryPin']",t.pinLabel);set("#sckDeliverySave",t.savePin);set("#sckDeliveryCancel",t.cancel);
     set("#sckDeliveryError",($("#sckDeliveryError")?.textContent||"").trim()?t.invalidPin:"");
     const note=$("#sckDeliveryDialog .sck-delivery-card>small");if(note&&note.textContent!==t.deliveryNote)note.textContent=t.deliveryNote;
-    $$("#sckCategoryRail button[data-category]").forEach(button=>{const key=categoryKeys[button.dataset.category];const label=$("b",button);if(key&&label)label.textContent=t[key]});
+    $("#sckCategoryRail button[data-category]").forEach(button=>{const key=categoryKeys[button.dataset.category];const label=$("b",button);if(key&&label)label.textContent=t[key]});
+    $("#categories .chip").forEach(button=>{const match=(button.getAttribute("onclick")||"").match(/setCat\('([^']+)'\)/);const key=match&&categoryKeys[match[1]];if(key&&button.textContent!==t[key])button.textContent=t[key]});
+    const countNode=$("#resultCount");if(countNode){const count=(countNode.textContent.match(/\d+/)||["0"])[0];const countText=count+(productCountSuffix[lang]||productCountSuffix.hi);if(countNode.textContent!==countText)countNode.textContent=countText}
+
     const nav={home:t.navHome,categories:t.navCategories,offers:t.navOffers,account:t.navAccount,cart:t.navCart};
     $$("#sckMarketBottomBar button[data-tab]").forEach(button=>{const label=$("small",button);if(label&&nav[button.dataset.tab])label.textContent=nav[button.dataset.tab]});
     set("#sckHomePicks .sck-home-eyebrow",t.eyebrow);set("#sckHomePicks h2",t.products);set("#sckHomePicks p",t.homeDesc);set("#sckHomePicks [data-home-catalog]",t.seeAll);
