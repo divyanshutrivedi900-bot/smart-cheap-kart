@@ -636,9 +636,11 @@ async function inspectPage(page, name) {
     mimeType:"text/csv",
     buffer:qaCsvMissingPhoto
   });
-  await page.waitForFunction(() =>
-    /image_url|required/i.test(document.querySelector("#sckBulkProductImportStatus")?.textContent || ""),
-    null, {timeout:8000});
+  await page.waitForFunction(() => {
+    const status = document.querySelector("#sckBulkProductImportStatus")?.textContent || "";
+    const preview = document.querySelector("#sckBulkProductImportPreview")?.textContent || "";
+    return /image_url|required/i.test(status + " " + preview);
+  }, null, {timeout:8000});
   const missingPhotoCsvProbe = await page.evaluate(() => ({
     status:document.querySelector("#sckBulkProductImportStatus")?.textContent || "",
     importDisabled:document.querySelector("#sckBulkProductImportButton")?.disabled !== false

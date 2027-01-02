@@ -169,7 +169,7 @@
         });
         if (!pendingProducts.length && !pendingErrors.length) throw new Error("CSV mein import karne ke liye product rows nahi hain.");
         status.textContent = pendingErrors.length
-          ? pendingErrors.length + " row(s) mein error hai. File theek karke dobara select karein."
+          ? pendingErrors.length + " row(s) mein error hai: " + pendingErrors[0] + ". File theek karke dobara select karein."
           : pendingProducts.length + " product row(s) valid hain. Import se pehle duplicates check honge.";
         const sample = pendingProducts.slice(0, 5).map(p =>
           p.name + " · " + p.category + " · " + money(p.price) + " · Stock " + p.stock
