@@ -2,7 +2,7 @@ const { chromium } = require("playwright");
 const fs = require("node:fs");
 const path = require("node:path");
 
-const base = process.env.SCK_BASE_URL || "https://divyanshutrived9-bot.github.io/smart-cheap-kart/";
+const base = process.env.SCK_BASE_URL || "https://divyanshutrivedi900-bot.github.io/smart-cheap-kart/";
 const runId = process.env.QA_RUN_ID || String(Date.now());
 const artifactDir = path.join(process.cwd(), "artifacts");
 fs.mkdirSync(artifactDir, { recursive: true });
@@ -99,14 +99,16 @@ async function inspectPage(page, name) {
   }
 
   const assetBase = base.endsWith("/") ? base : base + "/";
-  const [robotsResponse, sitemapResponse, faviconResponse, missingPageResponse] = await Promise.all([
+  const [robotsResponse, sitemapResponse, faviconResponse, missingPageResponse, privacyResponse, deletionResponse] = await Promise.all([
     page.request.get(new URL("robots.txt", assetBase).toString()),
     page.request.get(new URL("sitemap.xml", assetBase).toString()),
     page.request.get(new URL("favicon.svg", assetBase).toString()),
-    page.request.get(new URL("qa-missing-page-check", assetBase).toString())
+    page.request.get(new URL("qa-missing-page-check", assetBase).toString()),
+    page.request.get(new URL("privacy-policy.html", assetBase).toString()),
+    page.request.get(new URL("account-deletion.html", assetBase).toString())
   ]);
-  const [robotsText, sitemapText, missingPageText] = await Promise.all([
-    robotsResponse.text(), sitemapResponse.text(), missingPageResponse.text()
+  const [robotsText, sitemapText, missingPageText, privacyText, deletionText] = await Promise.all([
+    robotsResponse.text(), sitemapResponse.text(), missingPageResponse.text(), privacyResponse.text(), deletionResponse.text()
   ]);
   assert(robotsResponse.ok() && /Sitemap:/i.test(robotsText),
     name + ": robots.txt missing or does not advertise sitemap");
@@ -116,6 +118,10 @@ async function inspectPage(page, name) {
     name + ": branded SVG favicon failed to load");
   assert(missingPageResponse.status() === 404 && missingPageText.includes("यह पेज नहीं मिला"),
     name + ": branded 404 page did not return the expected not-found response");
+  assert(privacyResponse.ok() && /<title>Privacy Policy \\| Smart Cheap Kart<\\/title>/i.test(privacyText),
+    name + ": public Privacy Policy page is missing or invalid");
+  assert(deletionResponse.ok() && /account deletion request/i.test(deletionText) && /wa\\.me/i.test(deletionText),
+    name + ": public account deletion request page is missing or incomplete");
 
   await page.waitForFunction(() =>
     window.sckProductsLoadState === "ready" ||
