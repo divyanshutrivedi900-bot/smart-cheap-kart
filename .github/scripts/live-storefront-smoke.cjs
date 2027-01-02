@@ -134,7 +134,11 @@ async function inspectPage(page, name) {
       adminImageTools: {
         adminPanelPresent: $("#adminPanel") !== null,
         productImageUrlInputPresent: $("#pimage") !== null,
-        newProductUploadButton: $$("#sckImageUploadButton").length,
+        oldPriceInputPresent: $("#pold") !== null,
+        openingStockInputPresent: $("#pstock") !== null,
+        productCreateReadsOldPrice: typeof window.addProduct === "function" && window.addProduct.toString().includes("old_price:oldPrice"),
+        productCreateUsesEnteredStock: typeof window.addProduct === "function" && window.addProduct.toString().includes("stock,is_active:true"),
+        newProductUploadButton: $("#sckImageUploadButton").length,
         productRows: $$("#adminProducts .adminItem").length,
         replacePhotoButtons: $$("#adminProducts [data-edit-image]").length,
         photoStatusRows: $$("#adminProducts [data-photo-status]").length,
@@ -200,6 +204,11 @@ async function inspectPage(page, name) {
          report.adminImageTools.productImageUrlInputPresent &&
          report.adminImageTools.newProductUploadButton === 1,
     name + ": Admin new-product photo uploader is missing");
+  assert(report.adminImageTools.oldPriceInputPresent &&
+         report.adminImageTools.openingStockInputPresent &&
+         report.adminImageTools.productCreateReadsOldPrice &&
+         report.adminImageTools.productCreateUsesEnteredStock,
+    name + ": Admin product creation is not wired to old price and opening stock");
   assert(report.adminImageTools.productRows > 0 &&
          report.adminImageTools.replacePhotoButtons === report.adminImageTools.productRows &&
          report.adminImageTools.photoStatusRows === report.adminImageTools.productRows,
