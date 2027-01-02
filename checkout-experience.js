@@ -99,7 +99,7 @@
       const savedPin=(()=>{try{return localStorage.getItem("sck_delivery_location")||""}catch(_){return""}})();
       const profileAddress=String(profile?.address||"");
       const addressPin=profileAddress.match(/\b([1-9][0-9]{5})\b/);
-      if(profile){$("sckCheckoutName").value=profile.full_name||"";$("sckCheckoutPhone").value=profile.phone||session.user.phone||"";$("sckCheckoutAddress").value=profileAddress.replace(/[,\\s]*(?:PIN\\s*:?)?\\s*[1-9][0-9]{5}\\s*$/i,"").trim();}
+      if(profile){$("sckCheckoutName").value=profile.full_name||"";$("sckCheckoutPhone").value=profile.phone||session.user.phone||"";$("sckCheckoutAddress").value=profileAddress.replace(/[,\s]*(?:PIN\s*:?)?\s*[1-9][0-9]{5}\s*$/i,"").trim();}
       else if(session.user.phone)$("sckCheckoutPhone").value=session.user.phone;
       $("sckCheckoutPin").value=/^[1-9][0-9]{5}$/.test(savedPin)?savedPin:(addressPin?.[1]||"");
     }catch(_){if(session.user.phone)$("sckCheckoutPhone").value=session.user.phone;}
