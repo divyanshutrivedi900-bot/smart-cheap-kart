@@ -21,7 +21,7 @@
         return await rawAuthRequest(path, body, method, token);
       } catch (error) {
         const message = String(error?.message || error);
-        const isBadJwt = /\b401\b|unauthorized|bad_jwt|invalid jwt|jwt expired|invalid claim/i.test(message);
+        const isBadJwt = /bad_jwt|invalid jwt|jwt expired|expired jwt|invalid claim|token (?:is )?expired|access token expired/i.test(message);
         const authMutation = /^\/auth\/v1\/(?:token|signup|otp|verify|recover|logout)/i.test(String(path || ""));
         const current = getSession();
         if (!isBadJwt || authMutation || !current?.refresh_token || !window.sckSupabase?.auth) throw error;

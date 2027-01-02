@@ -285,7 +285,7 @@ async function inspectPage(page, name) {
     else localStorage.setItem("sck_auth_session",originalStoredSession);
     return {supported:true,requestCount,sessionPreserved,errorMessage};
   });
-  assert(authDenialProbe.supported && authDenialProbe.requestCount === 2 &&
+  assert(authDenialProbe.supported && authDenialProbe.requestCount === 1 &&
          authDenialProbe.sessionPreserved,
     name + ": a generic authorization 401 cleared the signed-in session: " + JSON.stringify(authDenialProbe));
 
@@ -388,7 +388,13 @@ async function inspectPage(page, name) {
   });
 
   await page.evaluate(() => window.sckNavigate?.("account"));
-  await page.waitForTimeout(350);
+  await page.waitForFunction(() => {
+    const view = document.querySelector("#sckViewAccount");
+    const control = document.querySelector("#sckPrefLanguage");
+    return Boolean(view?.classList.contains("is-active") && getComputedStyle(view).display !== "none" &&
+      control && getComputedStyle(control).display !== "none" && control.getClientRects().length);
+  }, null, {timeout:8000});
+  await page.waitForTimeout(200);
   const guestAccountProbe = await page.evaluate(() => {
     const $ = selector => document.querySelector(selector);
     const visible = node => Boolean(node && !node.hidden && node.getClientRects().length);
@@ -436,7 +442,7 @@ async function inspectPage(page, name) {
   const bengaliPreference = await page.evaluate(() => ({
     lang:document.documentElement.lang,
     search:document.querySelector("#sckSearchSubmit")?.textContent,
-    nav:document.querySelector("#sckMarketBottomBar button[data-tab='home'] small")?.textContent
+    nav:document.querySelector("#sckMainBottomBar button[data-tab='home'] small")?.textContent
   }));
   assert(languageOptionCount === 12 && bengaliPreference.lang === "bn" &&
          bengaliPreference.search === "খুঁজুন" && bengaliPreference.nav === "হোম",

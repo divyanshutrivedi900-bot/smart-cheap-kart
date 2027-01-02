@@ -24,8 +24,8 @@ jobs:
           set -euo pipefail
           for attempt in $(seq 1 18); do
             status="$(curl --location --silent --show-error --connect-timeout 5 --max-time 8 --output /tmp/sck-pages.html --write-out '%{http_code}' "$SCK_BASE_URL" 2>/tmp/sck-curl-error || true)"
-            if [ "$status" = "200" ] && grep -Fq '<meta name="sck-build-marker" content="sck-2027-01-02-dom-loop-fix-02">' /tmp/sck-pages.html; then
-              echo "GitHub Pages is serving the expected build sck-2027-01-02-dom-loop-fix-02 (HTTP 200)."
+            if [ "$status" = "200" ] && grep -Fq '<meta name="sck-build-marker" content="sck-2027-01-02-render-auth-fix-03">' /tmp/sck-pages.html; then
+              echo "GitHub Pages is serving the expected build sck-2027-01-02-render-auth-fix-03 (HTTP 200)."
               exit 0
             fi
             echo "Pages not ready yet (attempt $attempt/18; HTTP ${status:-no-response})."
