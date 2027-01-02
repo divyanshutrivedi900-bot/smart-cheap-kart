@@ -12,39 +12,38 @@
     if (typeof window.refreshAuthUI === "function") window.refreshAuthUI();
   };
 
-  // Keep Supabase sessions working after the short-lived access token expires.
+  // Use the Supabase Auth SDK as the single owner of refresh-token rotation.
   const rawAuthRequest = window.authRequest;
   if (typeof rawAuthRequest === "function") {
-    let refreshing = null;
+    let refreshPromise = null;
     window.authRequest = async function(path, body, method = "POST", token = null) {
       try {
         return await rawAuthRequest(path, body, method, token);
       } catch (error) {
-        const isExpired = /401|unauthorized|jwt expired|invalid claim/i.test(String(error?.message || error));
+        const message = String(error?.message || error);
+        const isBadJwt = /\b401\b|unauthorized|bad_jwt|invalid jwt|jwt expired|invalid claim/i.test(message);
+        const authMutation = /^\/auth\/v1\/(?:token|signup|otp|verify|recover|logout)/i.test(String(path || ""));
         const current = getSession();
-        if (!isExpired || !current?.refresh_token || refreshing) {
-          if (refreshing && isExpired) {
-            await refreshing;
-            const updated = getSession();
-            if (updated?.access_token) return rawAuthRequest(path, body, method, updated.access_token);
-          }
-          throw error;
-        }
-        refreshing = rawAuthRequest(
-          "/auth/v1/token?grant_type=refresh_token",
-          { refresh_token: current.refresh_token },
-          "POST",
-          null
-        ).then((updated) => {
-          if (!updated?.access_token) throw new Error("Session refresh response invalid.");
-          saveSession(updated);
-          return updated;
-        }).finally(() => { refreshing = null; });
+        if (!isBadJwt || authMutation || !current?.refresh_token || !window.sckSupabase?.auth) throw error;
         try {
-          const updated = await refreshing;
+          if (!refreshPromise) {
+            refreshPromise = window.sckSupabase.auth.refreshSession()
+              .then(({data, error: refreshError}) => {
+                if (refreshError) throw refreshError;
+                if (!data?.session?.access_token) throw new Error("Session refresh response invalid.");
+                return data.session;
+              })
+              .finally(() => { refreshPromise = null; });
+          }
+          const updated = await refreshPromise;
           return await rawAuthRequest(path, body, method, updated.access_token);
         } catch (refreshError) {
-          throw new Error("Login session expire ho gaya. Kripya dobara login karein. " + (refreshError?.message || ""));
+          const detail = String(refreshError?.message || refreshError);
+          if (/invalid refresh token|refresh token.*(?:expired|invalid|not found)/i.test(detail)) {
+            await window.sckSupabase.auth.signOut({scope:"local"}).catch(() => {});
+            document.dispatchEvent(new CustomEvent("sck:session-cleared",{detail:{message:"Login session expire ho gaya. Dobara login karein."}}));
+          }
+          throw new Error("Session refresh failed. " + detail);
         }
       }
     };
