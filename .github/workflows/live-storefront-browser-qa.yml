@@ -1,5 +1,9 @@
 name: Live storefront browser QA
 
+concurrency:
+  group: live-storefront-browser-qa-${{ github.ref }}
+  cancel-in-progress: true
+
 on:
   push:
     branches: [main]
