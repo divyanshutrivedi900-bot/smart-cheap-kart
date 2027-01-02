@@ -277,7 +277,7 @@
         }
       }
       $("sckProfileFullName").value = displayRow?.full_name || "";
-      $("sckProfilePhone").value = displayRow?.phone || "";
+      $("sckProfilePhone").value = displayRow?.phone || session.user.phone || "";
       $("sckProfileAddress").value = displayRow?.address || "";
       if (status) status.textContent = row
         ? "Profile loaded from your account."
