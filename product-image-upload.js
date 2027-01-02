@@ -38,15 +38,29 @@
     if (file.size <= 0 || file.size > 5 * 1024 * 1024) {
       throw new Error("Image 5 MB se chhoti aur empty nahi honi chahiye.");
     }
-    const s = session();
+    let s = session();
+    if (window.sckSupabase?.auth?.getSession) {
+      try {
+        const current = await window.sckSupabase.auth.getSession();
+        if (!current.error && current.data?.session?.access_token) s = current.data.session;
+      } catch (_) {}
+    }
     if (!s?.access_token || !s?.user?.id) throw new Error("Admin account se login karein.");
 
-    const check = await fetch(
-      BASE + "/rest/v1/admin_users?select=user_id&user_id=eq." + encodeURIComponent(s.user.id),
-      { headers: headers(s) }
-    );
-    if (!check.ok) throw new Error("Admin permission check failed: " + await message(check));
-    const admins = await check.json();
+    let admins;
+    if (typeof window.authRequest === "function") {
+      admins = await window.authRequest(
+        "/rest/v1/admin_users?select=user_id&user_id=eq." + encodeURIComponent(s.user.id),
+        null, "GET", s.access_token
+      );
+    } else {
+      const check = await fetch(
+        BASE + "/rest/v1/admin_users?select=user_id&user_id=eq." + encodeURIComponent(s.user.id),
+        { headers: headers(s) }
+      );
+      if (!check.ok) throw new Error("Admin permission check failed: " + await message(check));
+      admins = await check.json();
+    }
     if (!Array.isArray(admins) || !admins.length) {
       throw new Error("Only an authorized Admin can upload product photos.");
     }
@@ -54,36 +68,54 @@
     const path = storagePath(productId, file);
     const encodedPath = path.split("/").map(encodeURIComponent).join("/");
     const endpoint = BASE + "/storage/v1/object/product-images/" + encodedPath;
-    const uploaded = await fetch(endpoint, {
+    const sendUpload = token => fetch(endpoint, {
       method: "POST",
       headers: {
-        ...headers(s),
+        apikey: KEY,
+        Authorization: "Bearer " + token,
         "Content-Type": file.type,
         "x-upsert": "false"
       },
       body: file
     });
+    let uploaded = await sendUpload(s.access_token);
+    if (uploaded.status === 401 && window.sckSupabase?.auth?.refreshSession) {
+      const refreshed = await window.sckSupabase.auth.refreshSession();
+      if (!refreshed.error && refreshed.data?.session?.access_token) {
+        s = refreshed.data.session;
+        uploaded = await sendUpload(s.access_token);
+      }
+    }
     if (!uploaded.ok) throw new Error("Storage upload failed: " + await message(uploaded));
 
     const publicUrl = BASE + "/storage/v1/object/public/product-images/" + path;
     if (productId) {
-      const saved = await fetch(
-        BASE + "/rest/v1/products?id=eq." + encodeURIComponent(productId),
-        {
-          method: "PATCH",
-          headers: {
-            ...headers(s),
-            "Content-Type": "application/json",
-            Prefer: "return=minimal"
-          },
-          body: JSON.stringify({ image_url: publicUrl })
+      try {
+        if (typeof window.authRequest === "function") {
+          await window.authRequest(
+            "/rest/v1/products?id=eq." + encodeURIComponent(productId),
+            { image_url: publicUrl }, "PATCH", s.access_token
+          );
+        } else {
+          const saved = await fetch(
+            BASE + "/rest/v1/products?id=eq." + encodeURIComponent(productId),
+            {
+              method: "PATCH",
+              headers: { ...headers(s), "Content-Type": "application/json", Prefer: "return=minimal" },
+              body: JSON.stringify({ image_url: publicUrl })
+            }
+          );
+          if (!saved.ok) throw new Error(await message(saved));
         }
-      );
-      if (!saved.ok) {
-        const reason = await message(saved);
-        // Roll back the newly uploaded object if the product row cannot be updated.
-        await fetch(endpoint, { method: "DELETE", headers: headers(s) }).catch(() => {});
-        throw new Error("Photo uploaded, but product record could not be updated: " + reason);
+      } catch (error) {
+        // Best-effort rollback if the product row cannot be updated.
+        let rollbackSession = s;
+        try {
+          const current = await window.sckSupabase?.auth?.getSession?.();
+          if (current?.data?.session?.access_token) rollbackSession = current.data.session;
+        } catch (_) {}
+        await fetch(endpoint, { method: "DELETE", headers: headers(rollbackSession) }).catch(() => {});
+        throw new Error("Photo uploaded, but product record could not be updated: " + (error.message || "Request failed"));
       }
     }
     return publicUrl;
