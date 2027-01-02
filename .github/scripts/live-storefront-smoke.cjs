@@ -63,6 +63,51 @@ async function inspectPage(page, name) {
     window.sckProductsLoadState === "error", null, { timeout: 60000 });
   await page.waitForTimeout(1800);
 
+  const deliveryProbe = await page.evaluate(() => {
+    const previous = localStorage.getItem("sck_delivery_location");
+    const button = document.querySelector("#sckDeliveryButton");
+    const dialog = document.querySelector("#sckDeliveryDialog");
+    const input = document.querySelector("#sckDeliveryPin");
+    if (!button || !dialog || !input) return {mounted:false};
+    button.click();
+    const opened = !dialog.hidden;
+    input.value = "123";
+    input.dispatchEvent(new Event("input",{bubbles:true}));
+    document.querySelector("#sckDeliverySave")?.click();
+    const invalidRejected = Boolean(document.querySelector("#sckDeliveryError")?.textContent) &&
+      localStorage.getItem("sck_delivery_location") === previous;
+    input.value = "226001";
+    input.dispatchEvent(new Event("input",{bubbles:true}));
+    document.querySelector("#sckDeliverySave")?.click();
+    const validSaved = localStorage.getItem("sck_delivery_location") === "226001" && dialog.hidden;
+    if (previous === null) localStorage.removeItem("sck_delivery_location");
+    else localStorage.setItem("sck_delivery_location",previous);
+    const label = document.querySelector("#sckDeliveryText");
+    if (label) label.textContent = previous && /^\\d{6}$/.test(previous) ? "PIN: " + previous : "Choose delivery PIN code";
+    return {mounted:true,opened,invalidRejected,validSaved};
+  });
+  assert(deliveryProbe.mounted && deliveryProbe.opened && deliveryProbe.invalidRejected && deliveryProbe.validSaved,
+    name + ": delivery PIN dialog validation/save failed: " + JSON.stringify(deliveryProbe));
+
+  const cartUiProbe = await page.evaluate(() => {
+    const previous = localStorage.getItem("sck_cart");
+    const previousCart = JSON.parse(window.eval("JSON.stringify(cart)") || "{}");
+    const product = products.find(item => /earbud|headphone/i.test(item.name || ""));
+    if (!product) return {productFound:false};
+    window.eval("cart = {}; cart[" + JSON.stringify(String(product.id)) + "] = 1; updateCart();");
+    const summary = document.querySelector("#sckCartSummary");
+    const subtotal = document.querySelector("#cartTotal")?.textContent || "";
+    const fallback = document.querySelector("#cartItems .sck-cart-no-image span")?.textContent || "";
+    const result = {productFound:true,summary:Boolean(summary),subtotal,earbudFallback:fallback};
+    window.eval("cart = " + JSON.stringify(previousCart) + "; updateCart();");
+    if (previous === null) localStorage.removeItem("sck_cart");
+    else localStorage.setItem("sck_cart",previous);
+    return result;
+  });
+  assert(cartUiProbe.productFound && cartUiProbe.summary && /Subtotal/.test(cartUiProbe.subtotal) &&
+         cartUiProbe.earbudFallback === "🎧",
+    name + ": cart price summary or truthful earbuds photo fallback failed: " + JSON.stringify(cartUiProbe));
+
   const campaignProbe = await page.evaluate(async () => {
     const now = new Date().toISOString();
     const url = "https://lxuvisuylgtxnhplwjgc.supabase.co/rest/v1/campaigns?select=id&is_enabled=eq.true&starts_at=lte." +
@@ -210,6 +255,21 @@ async function inspectPage(page, name) {
     name + ": unauthenticated customer view exposed an Admin role/card");
   assert(!guestAccountProbe.accountOverflow,
     name + ": Account preferences panel overflows its container");
+
+  const languageOptionCount = await page.locator("#sckPrefLanguage option").count();
+  await page.locator("#sckPrefLanguage").selectOption("bn");
+  await page.waitForFunction(() =>
+    document.documentElement.lang === "bn" &&
+    document.querySelector("#sckSearchSubmit")?.textContent === "খুঁজুন",
+    null, {timeout:5000});
+  const bengaliPreference = await page.evaluate(() => ({
+    lang:document.documentElement.lang,
+    search:document.querySelector("#sckSearchSubmit")?.textContent,
+    nav:document.querySelector("#sckMarketBottomBar button[data-tab='home'] small")?.textContent
+  }));
+  assert(languageOptionCount === 12 && bengaliPreference.lang === "bn" &&
+         bengaliPreference.search === "খুঁজুন" && bengaliPreference.nav === "হোম",
+    name + ": 12-language selector or Bengali storefront labels failed: " + JSON.stringify({languageOptionCount,bengaliPreference}));
 
   await page.locator("#sckPrefLanguage").selectOption("en");
   const englishPreference = await page.evaluate(() => ({
