@@ -54,7 +54,8 @@
         '<form id="sckCheckoutForm" novalidate><div class="sck-checkout-grid">' +
         '<label class="sck-checkout-field">Full name<input id="sckCheckoutName" name="name" autocomplete="name" maxlength="120" required placeholder="Enter recipient name"></label>' +
         '<label class="sck-checkout-field">Mobile number<input id="sckCheckoutPhone" name="phone" type="tel" inputmode="tel" autocomplete="tel" maxlength="18" required placeholder="10-digit mobile number"></label>' +
-        '<label class="sck-checkout-field full">Complete delivery address with 6-digit PIN code<textarea id="sckCheckoutAddress" name="address" autocomplete="street-address" maxlength="500" required placeholder="House / street, area, city, state and PIN code"></textarea></label></div>' +
+        '<label class="sck-checkout-field full">House / flat, street, area, landmark, city and state<textarea id="sckCheckoutAddress" name="address" autocomplete="street-address" maxlength="450" required placeholder="Enter house number, street, area, landmark, city and state"></textarea></label>' +
+        '<label class="sck-checkout-field">6-digit PIN code<input id="sckCheckoutPin" name="postalCode" type="text" inputmode="numeric" autocomplete="postal-code" maxlength="6" pattern="[1-9][0-9]{5}" required placeholder="e.g. 226001"></label></div>' +
         '<h3 style="margin:8px 0 10px;font-size:14px">Order summary</h3><div id="sckCheckoutProducts" class="sck-checkout-products"></div>' +
         '<div class="sck-checkout-payment"><span class="sck-checkout-payment-icon">💵</span><span><b>Cash on Delivery</b><small>Pay when your order is delivered</small></span></div>' +
         '<p class="sck-checkout-note">Final product prices and available stock are checked securely by the store database when you place the order. This checkout currently supports Cash on Delivery only; online payment is not enabled yet.</p>' +
@@ -95,8 +96,12 @@
       if(typeof window.authRequest!=="function")return;
       const rows=await window.authRequest("/rest/v1/customer_profiles?id=eq."+encodeURIComponent(session.user.id)+"&select=full_name,phone,address&limit=1",null,"GET",session.access_token);
       const profile=Array.isArray(rows)?rows[0]:null;
-      if(profile){$("sckCheckoutName").value=profile.full_name||"";$("sckCheckoutPhone").value=profile.phone||session.user.phone||"";$("sckCheckoutAddress").value=profile.address||"";}
+      const savedPin=(()=>{try{return localStorage.getItem("sck_delivery_location")||""}catch(_){return""}})();
+      const profileAddress=String(profile?.address||"");
+      const addressPin=profileAddress.match(/\b([1-9][0-9]{5})\b/);
+      if(profile){$("sckCheckoutName").value=profile.full_name||"";$("sckCheckoutPhone").value=profile.phone||session.user.phone||"";$("sckCheckoutAddress").value=profileAddress.replace(/[,\\s]*(?:PIN\\s*:?)?\\s*[1-9][0-9]{5}\\s*$/i,"").trim();}
       else if(session.user.phone)$("sckCheckoutPhone").value=session.user.phone;
+      $("sckCheckoutPin").value=/^[1-9][0-9]{5}$/.test(savedPin)?savedPin:(addressPin?.[1]||"");
     }catch(_){if(session.user.phone)$("sckCheckoutPhone").value=session.user.phone;}
   }
 
@@ -114,18 +119,20 @@
   async function submitOrder(event){
     event.preventDefault();
     const session=readSession();if(!session){showError("Login session expire ho gaya. Dobara login karke checkout karein.");return;}
-    const name=$("sckCheckoutName").value.trim(),phone=$("sckCheckoutPhone").value.trim(),address=$("sckCheckoutAddress").value.trim(),digits=phone.replace(/\D/g,"");
+    const name=$("sckCheckoutName").value.trim(),phone=$("sckCheckoutPhone").value.trim(),address=$("sckCheckoutAddress").value.trim(),pin=$("sckCheckoutPin").value.trim(),digits=phone.replace(/\D/g,""),shippingAddress=address+", PIN: "+pin;
     if(name.length<2||name.length>120){showError("Full name 2 se 120 characters ka hona chahiye.");return;}
     if(digits.length<10||digits.length>13){showError("Valid mobile number enter karein.");return;}
-    if(address.length<10||address.length>500||!/\b\d{6}\b/.test(address)){showError("Complete address aur valid 6-digit PIN code enter karein.");return;}
+    if(address.length<10||address.length>450){showError("House, street, area, city aur state ka complete address enter karein.");return;}
+    if(!/^[1-9][0-9]{5}$/.test(pin)){showError("Valid 6-digit Indian PIN code enter karein.");$("sckCheckoutPin").focus();return;}
+    try{localStorage.setItem("sck_delivery_location",pin)}catch(_){};
     const entries=readCart();if(!entries.length){showError("Cart empty ho gaya. Products dobara add karein.");return;}
     const button=$("sckCheckoutSubmit");button.disabled=true;button.textContent="Securely placing your order…";$("sckCheckoutError").style.display="none";
     try{
       if(typeof window.authRequest!=="function")throw new Error("Secure order service abhi ready nahi hai. Page refresh karein.");
       const items=entries.map(([id,q])=>({product_id:id,quantity:Number(q)}));
-      const result=await window.authRequest("/rest/v1/rpc/place_order_secure",{p_customer_name:name,p_phone:phone,p_shipping_address:address,p_items:items},"POST",session.access_token);
+      const result=await window.authRequest("/rest/v1/rpc/place_order_secure",{p_customer_name:name,p_phone:phone,p_shipping_address:shippingAddress,p_items:items},"POST",session.access_token);
       if(!result||!result.order_id||typeof result.total_amount==="undefined")throw new Error("Server response verify nahi ho paaya. Orders check kiye bina dobara submit na karein.");
-      currentOrder={orderId:String(result.order_id),total:Number(result.total_amount),name,phone,address,items:entries.map(([id,q])=>({name:products.find(item=>String(item.id)===String(id))?.name||"Store product",quantity:Number(q)}))};
+      currentOrder={orderId:String(result.order_id),total:Number(result.total_amount),name,phone,address:shippingAddress,items:entries.map(([id,q])=>({name:products.find(item=>String(item.id)===String(id))?.name||"Store product",quantity:Number(q)}))};
       cart={};if(typeof window.updateCart==="function")window.updateCart();
       if(typeof window.sckRefreshOrders==="function")window.sckRefreshOrders().catch(()=>{});
       if(typeof window.sckRefreshAccount==="function")window.sckRefreshAccount().catch(()=>{});
