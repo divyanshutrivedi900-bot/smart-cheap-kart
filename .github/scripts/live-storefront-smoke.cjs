@@ -200,6 +200,44 @@ async function inspectPage(page, name) {
     animations: "disabled"
   });
 
+  const checkoutProbe = await page.evaluate(async () => {
+    const previousSession = localStorage.getItem("sck_auth_session");
+    const previousSavedCart = localStorage.getItem("sck_cart");
+    const previousCart = JSON.parse(window.eval("JSON.stringify(cart)") || "{}");
+    const previousAuthRequest = window.authRequest;
+    try {
+      localStorage.setItem("sck_auth_session", JSON.stringify({
+        access_token: "qa-only-not-a-real-token",
+        user: { id: "00000000-0000-4000-8000-000000000001", email: "qa@example.invalid" }
+      }));
+      window.authRequest = async () => { throw new Error("QA-only profile prefill stub"); };
+      window.eval("cart = {}; cart[products[0].id] = 1; updateCart();");
+      await window.sckOpenCheckout();
+      const dialog = document.querySelector("#sckCheckoutOverlay");
+      return {
+        opened: Boolean(dialog && dialog.classList.contains("is-open")),
+        nameField: Boolean(document.querySelector("#sckCheckoutName")),
+        phoneField: Boolean(document.querySelector("#sckCheckoutPhone")),
+        addressField: Boolean(document.querySelector("#sckCheckoutAddress")),
+        orderSummary: Boolean(document.querySelector("#sckCheckoutProducts")?.textContent.trim()),
+        cashOnDelivery: /Cash on Delivery/.test(dialog?.textContent || ""),
+        placeOrderButton: Boolean(document.querySelector("#sckCheckoutSubmit"))
+      };
+    } finally {
+      document.querySelector("#sckCheckoutClose")?.click();
+      window.authRequest = previousAuthRequest;
+      window.eval("cart = " + JSON.stringify(previousCart) + "; updateCart();");
+      if (previousSession === null) localStorage.removeItem("sck_auth_session");
+      else localStorage.setItem("sck_auth_session", previousSession);
+      if (previousSavedCart === null) localStorage.removeItem("sck_cart");
+      else localStorage.setItem("sck_cart", previousSavedCart);
+    }
+  });
+  assert(checkoutProbe.opened && checkoutProbe.nameField && checkoutProbe.phoneField &&
+         checkoutProbe.addressField && checkoutProbe.orderSummary &&
+         checkoutProbe.cashOnDelivery && checkoutProbe.placeOrderButton,
+    name + ": checkout modal delivery fields, summary or COD controls failed: " + JSON.stringify(checkoutProbe));
+
   const brokenImages = report.images.filter(image => image.complete && image.naturalWidth === 0);
   assert(brokenImages.length === 0, name + ": product image(s) failed to load: " + JSON.stringify(brokenImages));
   assert(pageErrors.length === 0, name + ": JavaScript runtime errors: " + pageErrors.join(" | "));
