@@ -13,9 +13,21 @@
   };
   let profileExists = false;
   let profileLoading = false;
-  let roleCheckRunning = false;
-  let roleCheckedFor = "";
+  let accountRenderSequence = 0;
+  let roleCheckSequence = 0;
   let isAdmin = false;
+
+  function maskAccountIdentity(value) {
+    const raw = String(value || "");
+    if (raw.includes("@")) {
+      const parts = raw.split("@");
+      const local = parts.shift() || "";
+      return (local.slice(0, 1) || "•") + "•••@" + parts.join("@");
+    }
+    const digits = raw.replace(/\D/g, "");
+    if (digits.length >= 7) return "••••••" + digits.slice(-4);
+    return raw || "Customer";
+  }
 
   function mountAccount() {
     const panel = $("accountPanel");
@@ -242,25 +254,39 @@
   }
 
   async function verifyAdmin(session) {
-    if (!session) return false;
-    if (window.__SCK_IS_ADMIN === true) { isAdmin = true; return true; }
-    if (roleCheckRunning) return isAdmin;
-    roleCheckRunning = true;
-    roleCheckedFor = session.user.id;
+    const checkId = ++roleCheckSequence;
+    const userId = String(session?.user?.id || "");
+    isAdmin = false;
+    window.__SCK_IS_ADMIN = false;
+    if ($("sckAcAdmin")) $("sckAcAdmin").hidden = true;
+    if ($("sckAcRole")) $("sckAcRole").textContent = "Customer account";
+    if (!userId || typeof window.authRequest !== "function") return false;
+
     try {
       const rows = await window.authRequest(
-        "/rest/v1/admin_users?user_id=eq." + encodeURIComponent(session.user.id) + "&select=user_id",
+        "/rest/v1/admin_users?user_id=eq." + encodeURIComponent(userId) + "&select=user_id",
         null, "GET", session.access_token
       );
-      isAdmin = Array.isArray(rows) && rows.some(row => String(row.user_id) === String(session.user.id));
-      window.__SCK_IS_ADMIN = isAdmin;
+      const activeSession = getSession();
+      if (checkId !== roleCheckSequence || !activeSession ||
+          String(activeSession.user.id) !== userId) return false;
+      isAdmin = Array.isArray(rows) &&
+        rows.some(row => String(row.user_id) === userId);
     } catch (_) {
       isAdmin = false;
-      window.__SCK_IS_ADMIN = false;
-    } finally {
-      roleCheckRunning = false;
     }
+
+    const latestSession = getSession();
+    if (checkId !== roleCheckSequence || !latestSession ||
+        String(latestSession.user.id) !== userId) {
+      isAdmin = false;
+      return false;
+    }
+    window.__SCK_IS_ADMIN = isAdmin;
     $("sckAcAdmin").hidden = !isAdmin;
+    $("sckAcRole").textContent = isAdmin
+      ? "Customer account · Administrator"
+      : "Customer account";
     return isAdmin;
   }
 
@@ -416,39 +442,56 @@
   }
 
   async function renderAccount() {
+    const renderId = ++accountRenderSequence;
     const session = getSession();
     const loggedIn = Boolean(session);
     $("sckAcAuth").hidden = loggedIn;
     $("sckAcMember").hidden = !loggedIn;
     $("sckAcWelcome").hidden = !loggedIn;
+
     if (!loggedIn) {
+      ++roleCheckSequence;
+      isAdmin = false;
+      window.__SCK_IS_ADMIN = false;
       $("sckAcGreeting").textContent = "Welcome";
       $("sckAcEmail").textContent = "Login to your account";
+      $("sckAcSignedInEmail").textContent = "";
       $("sckAcRole").textContent = "Customer account";
       $("sckAcVerified").style.display = "none";
-      isAdmin = false;
       $("sckAcAdmin").hidden = true;
       const status = $("authStatus");
       if (status && status.textContent) status.style.display = "block";
       return;
     }
-    const email = session.user.email || session.user.phone || "Customer";
-    $("sckAcEmail").textContent = email;
-    $("sckAcSignedInEmail").textContent = email;
+
+    const identity = session.user.email || session.user.phone || "Customer";
+    const maskedIdentity = maskAccountIdentity(identity);
+    $("sckAcEmail").textContent = maskedIdentity;
+    $("sckAcSignedInEmail").textContent = maskedIdentity;
     $("sckAcRole").textContent = "Customer account";
+    $("sckAcAdmin").hidden = true;
     $("sckAcGreeting").textContent = "Welcome back";
     $("sckAcVerified").style.display = "grid";
     $("sckAcVerified").textContent = "✓";
-    $("authUserLabel").textContent = email;
-    window.sckRefreshLinkedIdentityStatus?.();
+    $("authUserLabel").textContent = maskedIdentity;
     $("logoutButton").style.display = "block";
     renderWishlist();
-    await verifyAdmin(session);
-    if (isAdmin) {
+
+    const admin = await verifyAdmin(session);
+    const latest = getSession();
+    if (renderId !== accountRenderSequence || !latest ||
+        String(latest.user.id) !== String(session.user.id)) return;
+
+    if (admin) {
       $("sckAcRole").textContent = "Customer account · Administrator";
       $("sckAcAdmin").hidden = false;
+    } else {
+      $("sckAcRole").textContent = "Customer account";
+      $("sckAcAdmin").hidden = true;
     }
+    window.sckRefreshLinkedIdentityStatus?.();
     await loadProfile();
+    if (renderId !== accountRenderSequence) return;
   }
 
   function bindAuthRefresh() {
@@ -473,9 +516,9 @@
       wrappedToggle.__sckConsoleToggle = true;
       window.toggleAccount = wrappedToggle;
     }
-    document.addEventListener("sck:role-updated", (event) => {
-      isAdmin = Boolean(event.detail?.isAdmin);
-      if ($("sckAcAdmin")) $("sckAcAdmin").hidden = !isAdmin;
+    document.addEventListener("sck:role-updated", () => {
+      // Re-check the role against the currently signed-in user; never trust a cached global flag.
+      renderAccount();
     });
     document.addEventListener("sck:session-cleared", renderAccount);
   }
