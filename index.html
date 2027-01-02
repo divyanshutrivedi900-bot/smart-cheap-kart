@@ -93,7 +93,7 @@ function addCart(id){cart[id]=(cart[id]||0)+1;updateCart()}
 function changeQty(id,n){cart[id]+=n;if(cart[id]<=0)delete cart[id];updateCart()}
 function updateCart(){let es=Object.entries(cart);let count=es.reduce((s,[id,n])=>s+n,0);document.getElementById("cartCount").textContent=count;document.getElementById("statCart").textContent=count;document.getElementById("cartItems").innerHTML=es.map(([id,n])=>{let p=products.find(x=>x.id==id);return p?`<div class="cartline"><span>${p.emoji} ${esc(p.name)}<br><b>₹${p.price*n}</b></span><span class="qty"><button onclick="changeQty('${id}',-1)">−</button> ${n} <button onclick="changeQty('${id}',1)">+</button></span></div>`:""}).join("")||"<p>Your cart is empty.</p>";let total=es.reduce((s,[id,n])=>s+(products.find(p=>p.id==id)?.price||0)*n,0);document.getElementById("cartTotal").textContent="Total: ₹"+total}
 function toggleCart(){let e=document.getElementById("cartPanel");e.style.display=e.style.display==="block"?"none":"block";updateCart()}
-async function toggleAdmin(){if(window.SCK_CUSTOMER_MODE){authMessage("Customer link par Admin access band hai. Store manage karne ke liye apne private Admin link ka use karein.");return}const e=document.getElementById("adminPanel");if(e.style.display==="block"){e.style.display="none";return}const s=JSON.parse(localStorage.getItem("sck_auth_session")||"null");if(!s?.access_token||!s?.user?.id){toggleAccount();authMessage("Admin access ke liye pehle apne registered email se Login karein.");return}try{const rows=await authRequest("/rest/v1/admin_users?user_id=eq."+encodeURIComponent(s.user.id)+"&select=user_id",null,"GET",s.access_token);if(!Array.isArray(rows)||!rows.length){alert("Access denied: yeh account Admin list mein nahi hai.");return}authSession=s;e.style.display="block";await loadAdminOrders();renderAdmin();e.scrollIntoView({behavior:"smooth",block:"start"})}catch(err){alert("Admin verification failed: "+err.message)}}
+async function toggleAdmin(){if(window.SCK_CUSTOMER_MODE){authMessage("Customer link par Admin access band hai. Store manage karne ke liye apne private Admin link ka use karein.");return}if(!window.SCK_ADMIN_SECURE){authMessage("Admin dashboard ke liye authenticator MFA aur registered browser verification complete karein.");window.sckNavigate?.("account");return}const e=document.getElementById("adminPanel");if(e.style.display==="block"){e.style.display="none";return}const s=JSON.parse(localStorage.getItem("sck_auth_session")||"null");if(!s?.access_token||!s?.user?.id){toggleAccount();authMessage("Admin access ke liye pehle apne registered email se Login karein.");return}try{const rows=await authRequest("/rest/v1/admin_users?user_id=eq."+encodeURIComponent(s.user.id)+"&select=user_id",null,"GET",s.access_token);if(!Array.isArray(rows)||!rows.length){alert("Access denied: yeh account Admin list mein nahi hai.");return}authSession=s;e.style.display="block";await loadAdminOrders();renderAdmin();e.scrollIntoView({behavior:"smooth",block:"start"})}catch(err){alert("Admin verification failed: "+err.message)}}
 async function addProduct(){
   const name=document.getElementById("pname")?.value.trim()||"";
   const price=Number(document.getElementById("pprice")?.value);
@@ -253,7 +253,7 @@ async function authRequest(path,body,method="POST",token=null){
   const send=async accessToken=>{
     const response=await fetch(SUPABASE_URL+path,{
       method,
-      headers:{"Content-Type":"application/json","apikey":SUPABASE_KEY,...(accessToken?{Authorization:"Bearer "+accessToken}:{})},
+      headers:{"Content-Type":"application/json","apikey":SUPABASE_KEY,...(accessToken?{Authorization:"Bearer "+accessToken}:{}),...(window.sckAdminDeviceHeaders?window.sckAdminDeviceHeaders(accessToken):{})},
       ...(body?{body:JSON.stringify(body)}:{})
     });
     const data=await response.json().catch(()=>({}));
@@ -283,6 +283,7 @@ async function authRequest(path,body,method="POST",token=null){
       :"Request failed ("+result.response.status+")";
     throw new Error(detail?statusMessage+": "+detail:statusMessage);
   }
+  if(method==="GET"&&String(path||"").includes("/rest/v1/admin_users")&&Array.isArray(result.data)){const own=result.data.find(row=>String(row.user_id||"")===String(JSON.parse(localStorage.getItem("sck_auth_session")||"{}")?.user?.id||""));if(own){window.SCK_ADMIN_USER_ID=String(own.user_id);try{localStorage.setItem("sck_admin_uid",window.SCK_ADMIN_USER_ID)}catch(_){}}}
   return result.data;
 }
 function refreshAuthUI(){
@@ -548,7 +549,7 @@ async function loadSupabaseProducts(){
 
 loadSupabaseProducts();
 </script><script src="operations-center.js?v=9" defer></script>
-<script src="product-image-upload.js?v=4" defer></script><script src="store-upgrade.js?v=2" defer></script><script src="customer-orders.js?v=4" defer></script><script src="inventory-admin.js?v=11" defer></script><script src="app-shell.js?v=7" defer></script><script src="marketplace-ui.js?v=5" defer></script><script src="account-auth-fix.js?v=4" defer></script><script src="account-console.js?v=8" defer></script><script src="account-preferences.js?v=5" defer></script><script src="site-navigation.js?v=8" defer></script><script src="shopping-ux.js?v=2" defer></script><script src="home-discovery.js?v=5" defer></script><script src="india-locales.js?v=12" defer></script><script src="product-reviews.js?v=2" defer></script><script src="catalog-experience.js?v=4" defer></script>
+<script src="product-image-upload.js?v=4" defer></script><script src="store-upgrade.js?v=2" defer></script><script src="customer-orders.js?v=4" defer></script><script src="inventory-admin.js?v=11" defer></script><script src="app-shell.js?v=7" defer></script><script src="marketplace-ui.js?v=5" defer></script><script src="account-auth-fix.js?v=4" defer></script><script src="account-console.js?v=8" defer></script><script src="admin-security.js?v=1" defer></script><script src="account-preferences.js?v=5" defer></script><script src="site-navigation.js?v=8" defer></script><script src="shopping-ux.js?v=2" defer></script><script src="home-discovery.js?v=5" defer></script><script src="india-locales.js?v=12" defer></script><script src="product-reviews.js?v=2" defer></script><script src="catalog-experience.js?v=4" defer></script>
 <script src="checkout-experience.js?v=5" defer></script>
 <script>
 /* Fail-open only when no route is active; never force a visitor back to Home. */

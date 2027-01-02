@@ -358,7 +358,7 @@
           const endpoint = SUPABASE_URL+"/storage/v1/object/product-images/"+path.split("/").map(encodeURIComponent).join("/");
           const send = token => fetch(endpoint,{
             method:"POST",
-            headers:{apikey:SUPABASE_KEY,Authorization:"Bearer "+token,"Content-Type":file.type,"x-upsert":"false"},
+            headers:{apikey:SUPABASE_KEY,Authorization:"Bearer "+token,"Content-Type":file.type,"x-upsert":"false",...(window.sckAdminDeviceHeaders?window.sckAdminDeviceHeaders(token):{})},
             body:file
           });
           let response = await send(s.access_token);
@@ -387,7 +387,7 @@
         } catch (_) {}
         const cleanup = (uploadedPaths||[]).map(path =>
           fetch(SUPABASE_URL+"/storage/v1/object/product-images/"+path.split("/").map(encodeURIComponent).join("/"),{
-            method:"DELETE",headers:{apikey:SUPABASE_KEY,Authorization:"Bearer "+cleanupSession.access_token}
+            method:"DELETE",headers:{apikey:SUPABASE_KEY,Authorization:"Bearer "+cleanupSession.access_token,...(window.sckAdminDeviceHeaders?window.sckAdminDeviceHeaders(cleanupSession.access_token):{})}
           }).catch(()=>{})
         );
         await Promise.all(cleanup);
