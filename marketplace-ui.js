@@ -13,7 +13,7 @@
     if (!head) return;
     const strip = document.createElement("div");
     strip.id = "sckDeliveryStrip";
-    strip.innerHTML = '<button type="button" id="sckDeliveryButton" aria-haspopup="dialog" aria-controls="sckDeliveryDialog"><span>⌂</span><span><small id="sckDeliveryEyebrow">DELIVER TO</small><b id="sckDeliveryText">Choose delivery PIN code</b></span><i>›</i></button><span class="sck-reward-pill" aria-label="Rewards balance">✦ <b>0</b></span>';
+    strip.innerHTML = '<button type="button" id="sckDeliveryButton" aria-haspopup="dialog" aria-controls="sckDeliveryDialog"><span>⌂</span><span><small id="sckDeliveryEyebrow">DELIVER TO</small><b id="sckDeliveryText">Choose delivery PIN code</b></span><i>›</i></button>';
     head.insertAdjacentElement("afterend", strip);
     let place = "";
     try { place = localStorage.getItem("sck_delivery_location") || ""; } catch (_) {}
