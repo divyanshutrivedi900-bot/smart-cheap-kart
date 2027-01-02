@@ -245,3 +245,20 @@
 body.sck-dark-mode .sck-home-service-strip article{background:#182235;border-color:#354158}
 body.sck-dark-mode .sck-home-service-strip b{color:#e8ebf4}
 body.sck-dark-mode .sck-home-service-strip small{color:#bac3d5}
+
+
+/* Home catalogue deduplication: the primary catalogue is the only product list. */
+#sckHomePicks,#sckHomeServiceStrip{display:none!important}
+body[data-sck-page="home"] #catalog>.section:first-child,
+body[data-sck-page="home"] #categories{display:none!important}
+
+/* Give the placeholder icon and its caption separate space; stock stays at the bottom. */
+#products .photo-placeholder{
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  gap:11px;padding:12px 8px 22px;text-align:center;line-height:1.2;
+}
+#products .photo-placeholder>span{display:block;font-size:54px;line-height:1.08;margin:0}
+#products .photo-placeholder>small{
+  display:block;max-width:100%;margin:0;color:#72798b;
+  font-size:10px;line-height:1.35;font-weight:650;white-space:normal;
+}

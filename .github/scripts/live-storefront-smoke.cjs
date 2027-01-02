@@ -430,10 +430,14 @@ async function inspectPage(page, name) {
       },
       checkoutExperience: typeof window.sckOpenCheckout === "function",
       homeExperience: {
-        picksVisible: Boolean($("#sckHomePicks") && !$("#sckHomePicks").hidden),
-        featuredProducts: $$("#sckHomeProductRail .sck-home-product").length,
-        serviceStrip: $("#sckHomeServiceStrip") !== null,
-        serviceCards: $$("#sckHomeServiceStrip article").length,
+        picksVisible: Boolean($("#sckHomePicks") && !$("#sckHomePicks").hidden && getComputedStyle($("#sckHomePicks")).display !== "none"),
+        featuredProducts: $("#sckHomeProductRail .sck-home-product").filter(node => getComputedStyle(node.closest("#sckHomePicks")).display !== "none").length,
+        serviceStrip: Boolean($("#sckHomeServiceStrip") && getComputedStyle($("#sckHomeServiceStrip")).display !== "none"),
+        serviceCards: $("#sckHomeServiceStrip article").filter(node => getComputedStyle(node.closest("#sckHomeServiceStrip")).display !== "none").length,
+        categoryChipsHiddenOnHome: getComputedStyle($("#categories")).display === "none" && getComputedStyle($("#catalog > .section")).display === "none",
+        categoryRailPresent: Boolean($("#sckCategoryRail")),
+        catalogueSectionPresent: Boolean($("#catalog") && $("#products")),
+        catalogueProductCount: $("#products .sck-product-card").length,
         legacyWhatsAppOrderClaim: [...document.querySelectorAll(".trustbar b")].some(node => /WhatsApp Order/i.test(node.textContent))
       },
       productCards: cards.length,
@@ -724,12 +728,16 @@ async function inspectPage(page, name) {
     name + ": Google, mobile OTP, email login or same-account identity-link controls are missing");
   assert(report.checkoutExperience, name + ": secure checkout experience did not load");
   assert(report.productCards > 0, name + ": no real product cards rendered");
-  assert(report.homeExperience.picksVisible &&
-         report.homeExperience.featuredProducts >= 1 &&
-         report.homeExperience.serviceStrip &&
-         report.homeExperience.serviceCards === 3 &&
+  assert(!report.homeExperience.picksVisible &&
+         report.homeExperience.featuredProducts === 0 &&
+         !report.homeExperience.serviceStrip &&
+         report.homeExperience.serviceCards === 0 &&
+         report.homeExperience.categoryChipsHiddenOnHome &&
+         report.homeExperience.categoryRailPresent &&
+         report.homeExperience.catalogueSectionPresent &&
+         report.homeExperience.catalogueProductCount === report.productCards &&
          !report.homeExperience.legacyWhatsAppOrderClaim,
-    name + ": Home page does not show the available catalogue and accurate service information");
+    name + ": duplicate Home catalogue/category/service content remains: " + JSON.stringify(report.homeExperience));
   assert(report.legacyControls.oldFilterToolbar === false &&
          report.legacyControls.oldFilterButton === false &&
          report.legacyControls.oldSort === false &&
