@@ -32,6 +32,7 @@ html.sck-booting,html.sck-booting body{overflow:hidden}
 <section id="adminPanel" class="panel"><div class="adminHead"><div class="row"><div><b>SMART CHEAP KART</b><div class="small">Store Admin Dashboard</div></div><button class="btn gold" onclick="toggleAdmin()">Close ✕</button></div></div><div class="notice">सुरक्षित Admin Dashboard: केवल Supabase के admin_users में दर्ज अकाउंट को अनुमति मिलेगी। Products और Orders Supabase database से manage होंगे।</div><div class="adminGrid"><div class="stat"><span class="muted">Products</span><strong id="statProducts">0</strong></div><div class="stat"><span class="muted">Cart items</span><strong id="statCart">0</strong></div><div class="stat"><span class="muted">Orders</span><strong id="statOrders">0</strong></div></div><h3>Add a product</h3><div class="formgrid"><label class="field">Product name<input id="pname" placeholder="e.g. Classic T-shirt"></label><label class="field">Category<select id="pcat"><option>Electronics</option><option>Fashion</option><option>Home & Kitchen</option><option>Beauty</option><option>Grocery</option><option>Sports</option><option>Accessories</option></select></label><label class="field">Price (₹)<input id="pprice" type="number" min="1" placeholder="499"></label><label class="field">Old price (₹)<input id="pold" type="number" min="1" placeholder="699"></label><label class="field">Emoji / icon<input id="pemoji" maxlength="4" placeholder="🎁"></label><label class="field">Product image URL<input id="pimage" type="url" placeholder="https://..."></label><label class="field">Short description<input id="pdesc" placeholder="Product description"></label></div><button class="btn" onclick="addProduct()">+ Add product</button><h3 style="margin-top:22px">Manage products</h3><div id="adminProducts"></div><h3 style="margin-top:22px">Recent orders</h3><div id="adminOrders" class="muted">No orders yet.</div></section>
 <section id="catalog"><div class="section"><h2>Shop by category</h2><span class="muted">Find your favourites</span></div><div class="cats" id="categories"></div><div class="section"><h2>सभी प्रोडक्ट</h2><span class="muted" id="resultCount"></span></div><div class="grid" id="products" aria-live="polite"><div class="sck-catalog-status" role="status">स्टोर के products लोड हो रहे हैं…</div></div></section>
 </main><footer class="foot">© 2027 Smart Cheap Kart · Online storefront<br>Product availability and final details are confirmed on WhatsApp.<br>Shop smart. Save more.</footer>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0"></script>
 <script>
 let products=[];
 window.sckProductsLoadState = "loading";
@@ -112,14 +113,135 @@ alert("Secure order save nahi hua: "+e.message+"\nAgar network error aaya ho, Or
 const SUPABASE_URL="https://lxuvisuylgtxnhplwjgc.supabase.co";
 const SUPABASE_KEY="sb_publishable_vpwfZ5c1-yXoQ0jMZVvxcA_2dbZjF0m";
 let authSession=null;
-function authMessage(message){const e=document.getElementById("authStatus");e.textContent=message;e.style.display="block"}
-function toggleAccount(){const e=document.getElementById("accountPanel");e.style.display=e.style.display==="block"?"none":"block";refreshAuthUI();e.scrollIntoView({behavior:"smooth",block:"start"})}
-async function authRequest(path,body,method="POST",token=null){const r=await fetch(SUPABASE_URL+path,{method,headers:{"Content-Type":"application/json","apikey":SUPABASE_KEY,...(token?{Authorization:"Bearer "+token}:{})},...(body?{body:JSON.stringify(body)}:{})});const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.msg||d.message||d.error_description||d.error||"Request failed ("+r.status+")");return d}
-function refreshAuthUI(){const s=JSON.parse(localStorage.getItem("sck_auth_session")||"null");authSession=s;document.getElementById("authUserLabel").textContent=s?.user?.email||"Not signed in";document.getElementById("logoutButton").style.display=s?"inline-block":"none"}
-async function signUp(){const email=document.getElementById("authEmail").value.trim(),password=document.getElementById("authPassword").value;if(!email||password.length<8){authMessage("Valid email aur kam se kam 8 characters ka password daalein.");return}try{const d=await authRequest("/auth/v1/signup",{email,password});if(d.access_token){authSession=d;localStorage.setItem("sck_auth_session",JSON.stringify(d));authMessage("Account created and signed in.");}else{authMessage("Signup request successful. Email verification link check karein, phir Login karein.");}refreshAuthUI()}catch(e){authMessage("Signup error: "+e.message)}}
-async function signIn(){const email=document.getElementById("authEmail").value.trim(),password=document.getElementById("authPassword").value;if(!email||!password){authMessage("Email aur password daalein.");return}try{const d=await authRequest("/auth/v1/token?grant_type=password",{email,password});authSession=d;localStorage.setItem("sck_auth_session",JSON.stringify(d));refreshAuthUI();authMessage("Login successful.")}catch(e){authMessage("Login error: "+e.message)}}
-async function signOut(){try{if(authSession?.access_token)await authRequest("/auth/v1/logout",null,"POST",authSession.access_token)}catch(e){}localStorage.removeItem("sck_auth_session");authSession=null;refreshAuthUI();authMessage("Logged out.")}
-async function resetPassword(){const email=document.getElementById("authEmail").value.trim();if(!email){authMessage("Pehle email address daalein.");return}try{await authRequest("/auth/v1/recover",{email,redirect_to:location.origin+location.pathname});authMessage("Password reset link ke liye email check karein.")}catch(e){authMessage("Reset error: "+e.message)}}
+const sckAuthSdkReady = Boolean(window.supabase && typeof window.supabase.createClient === "function");
+const sckSupabase = sckAuthSdkReady ? window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY,{
+  auth:{storageKey:"sck_auth_session",persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,flowType:"pkce"}
+}) : null;
+window.sckSupabase=sckSupabase;
+function authMessage(message){const e=document.getElementById("authStatus");if(e){e.textContent=String(message||"");e.style.display="block";}}
+function authErrorText(error){
+  const raw=String(error?.message||error||"Request failed");
+  if(/provider is not enabled|unsupported provider/i.test(raw))return "Google login abhi Supabase Dashboard mein enable nahi hai.";
+  if(/phone.*(disabled|not enabled)|sms.*(disabled|not configured)|unsupported phone/i.test(raw))return "Mobile OTP abhi enable nahi hai. SMS provider configure karna hoga.";
+  if(/rate limit|too many requests/i.test(raw))return "Bahut baar request hui hai. Kuch der baad dobara try karein.";
+  if(/invalid login credentials/i.test(raw))return "Email ya password galat hai.";
+  if(/email not confirmed/i.test(raw))return "Email verification pending hai. Inbox se email verify karke login karein.";
+  if(/invalid.*otp|otp.*expired|token has expired/i.test(raw))return "OTP galat hai ya expire ho gaya. Naya OTP mangayein.";
+  if(/failed to fetch|networkerror|load failed/i.test(raw))return "Internet connection check karein.";
+  return raw;
+}
+function toggleAccount(){const e=document.getElementById("accountPanel");e.style.display=e.style.display==="block"?"none":"block";refreshAuthUI();e.scrollIntoView({behavior:"smooth",block:"start"});}
+async function authRequest(path,body,method="POST",token=null){
+  const r=await fetch(SUPABASE_URL+path,{method,headers:{"Content-Type":"application/json","apikey":SUPABASE_KEY,...(token?{Authorization:"Bearer "+token}:{})},...(body?{body:JSON.stringify(body)}:{})});
+  const d=await r.json().catch(()=>({}));
+  if(!r.ok)throw new Error(d.msg||d.message||d.error_description||d.error||d.code||"Request failed ("+r.status+")");
+  return d;
+}
+function refreshAuthUI(){
+  let s=null;try{s=JSON.parse(localStorage.getItem("sck_auth_session")||"null");}catch(_){}
+  authSession=s;
+  const identity=s?.user?.email||s?.user?.phone||"Not signed in";
+  const label=document.getElementById("authUserLabel"),logout=document.getElementById("logoutButton");
+  if(label)label.textContent=identity;
+  if(logout)logout.style.display=s?"inline-block":"none";
+}
+if(sckSupabase){
+  sckSupabase.auth.onAuthStateChange((event,session)=>{
+    authSession=session||null;
+    queueMicrotask(()=>{
+      document.dispatchEvent(new CustomEvent("sck:auth-session-changed",{detail:{event}}));
+      if(typeof window.refreshAuthUI==="function")window.refreshAuthUI();
+      if(typeof window.sckRefreshAccount==="function")window.sckRefreshAccount();
+    });
+  });
+}
+async function signUp(){
+  const email=document.getElementById("authEmail")?.value.trim()||"",password=document.getElementById("authPassword")?.value||"";
+  if(!email||password.length<8){authMessage("Valid email aur kam se kam 8 characters ka password daalein.");return;}
+  if(!sckSupabase){authMessage("Secure login library load nahi hui. Page refresh karke try karein.");return;}
+  try{
+    const {data,error}=await sckSupabase.auth.signUp({email,password});
+    if(error)throw error;
+    authSession=data.session||null;refreshAuthUI();
+    authMessage(data.session?"Account created and login successful.":"Account request successful. Inbox mein verification email check karein, phir login karein.");
+  }catch(e){authMessage("Signup error: "+authErrorText(e));}
+}
+async function signIn(){
+  const email=document.getElementById("authEmail")?.value.trim()||"",password=document.getElementById("authPassword")?.value||"";
+  if(!email||!password){authMessage("Email aur password daalein.");return;}
+  if(!sckSupabase){authMessage("Secure login library load nahi hui. Page refresh karke try karein.");return;}
+  try{
+    const {data,error}=await sckSupabase.auth.signInWithPassword({email,password});
+    if(error)throw error;
+    authSession=data.session||null;refreshAuthUI();authMessage("Login successful.");
+  }catch(e){authMessage("Login error: "+authErrorText(e));}
+}
+async function signOut(){
+  if(!sckSupabase){localStorage.removeItem("sck_auth_session");authSession=null;refreshAuthUI();authMessage("Logged out.");return;}
+  try{
+    const {error}=await sckSupabase.auth.signOut({scope:"local"});
+    if(error)throw error;
+    authSession=null;refreshAuthUI();authMessage("Is device se logout ho gaya.");
+  }catch(e){authMessage("Logout error: "+authErrorText(e));}
+}
+async function resetPassword(){
+  const email=document.getElementById("authEmail")?.value.trim()||"";
+  if(!email){authMessage("Pehle email address daalein.");return;}
+  if(!sckSupabase){authMessage("Secure login library load nahi hui. Page refresh karke try karein.");return;}
+  try{
+    const {error}=await sckSupabase.auth.resetPasswordForEmail(email);
+    if(error)throw error;
+    authMessage("Password reset link ke liye email check karein.");
+  }catch(e){authMessage("Reset error: "+authErrorText(e));}
+}
+async function sckSignInWithGoogle(){
+  if(!sckSupabase){authMessage("Secure login library load nahi hui. Page refresh karein.");return;}
+  try{
+    const redirectTo=location.origin+location.pathname;
+    const {error}=await sckSupabase.auth.signInWithOAuth({provider:"google",options:{redirectTo,queryParams:{prompt:"select_account"}}});
+    if(error)throw error;
+  }catch(e){authMessage("Google login error: "+authErrorText(e));}
+}
+function sckNormalizeIndianPhone(value){
+  const raw=String(value||"").trim(),digits=raw.replace(/\D/g,"");
+  if(digits.length===10)return "+91"+digits;
+  if(digits.length===12&&digits.startsWith("91"))return "+"+digits;
+  if(raw.startsWith("+")&&digits.length>=10&&digits.length<=15)return "+"+digits;
+  throw new Error("India ka valid 10-digit mobile number +91 ke saath daalein.");
+}
+async function sckSendPhoneOtp(){
+  const input=document.getElementById("sckAcPhoneNumber");
+  if(!sckSupabase){authMessage("Secure login library load nahi hui. Page refresh karein.");return;}
+  let phone;try{phone=sckNormalizeIndianPhone(input?.value);}catch(e){authMessage(e.message);return;}
+  const button=document.getElementById("sckAcSendPhoneOtp");
+  if(button){button.disabled=true;button.textContent="Sending OTP…";}
+  try{
+    const {error}=await sckSupabase.auth.signInWithOtp({phone,options:{shouldCreateUser:true}});
+    if(error)throw error;
+    if(input)input.value=phone;
+    const panel=document.getElementById("sckAcPhoneOtpPanel");if(panel)panel.hidden=false;
+    authMessage("OTP SMS se bheja gaya. 6-digit code enter karein.");
+    document.getElementById("sckAcPhoneOtp")?.focus();
+  }catch(e){authMessage("OTP send nahi hua: "+authErrorText(e));}
+  finally{if(button){button.disabled=false;button.textContent="Send OTP";}}
+}
+async function sckVerifyPhoneOtp(){
+  const input=document.getElementById("sckAcPhoneNumber");
+  const code=(document.getElementById("sckAcPhoneOtp")?.value||"").replace(/\D/g,"");
+  let phone;try{phone=sckNormalizeIndianPhone(input?.value);}catch(e){authMessage(e.message);return;}
+  if(!/^\d{6}$/.test(code)){authMessage("6-digit OTP enter karein.");return;}
+  if(!sckSupabase){authMessage("Secure login library load nahi hui. Page refresh karein.");return;}
+  const button=document.getElementById("sckAcVerifyPhoneOtp");
+  if(button){button.disabled=true;button.textContent="Verifying…";}
+  try{
+    const {data,error}=await sckSupabase.auth.verifyOtp({phone,token:code,type:"sms"});
+    if(error)throw error;
+    authSession=data.session||null;refreshAuthUI();
+    authMessage("Mobile number verified. Login successful.");
+    const panel=document.getElementById("sckAcPhoneOtpPanel");if(panel)panel.hidden=true;
+  }catch(e){authMessage("OTP verification failed: "+authErrorText(e));}
+  finally{if(button){button.disabled=false;button.textContent="Verify & Login";}}
+}
 refreshAuthUI();
 
   renderCats();renderProducts();updateCart();renderAdmin();
