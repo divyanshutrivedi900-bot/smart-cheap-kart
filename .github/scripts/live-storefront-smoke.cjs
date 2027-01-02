@@ -118,9 +118,9 @@ async function inspectPage(page, name) {
     name + ": branded SVG favicon failed to load");
   assert(missingPageResponse.status() === 404 && missingPageText.includes("यह पेज नहीं मिला"),
     name + ": branded 404 page did not return the expected not-found response");
-  assert(privacyResponse.ok() && /<title>Privacy Policy \\| Smart Cheap Kart<\\/title>/i.test(privacyText),
+  assert(privacyResponse.ok() && /<title>Privacy Policy \| Smart Cheap Kart<\/title>/i.test(privacyText),
     name + ": public Privacy Policy page is missing or invalid");
-  assert(deletionResponse.ok() && /account deletion request/i.test(deletionText) && /wa\\.me/i.test(deletionText),
+  assert(deletionResponse.ok() && /account deletion request/i.test(deletionText) && /wa\.me/i.test(deletionText),
     name + ": public account deletion request page is missing or incomplete");
 
   await page.waitForFunction(() =>
