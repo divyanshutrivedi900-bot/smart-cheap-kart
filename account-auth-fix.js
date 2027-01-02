@@ -92,13 +92,23 @@
     document.head.appendChild(style);
   }
 
+  function maskAccountIdentity(value) {
+    const raw = String(value || "");
+    if (raw.includes("@")) {
+      const parts = raw.split("@");
+      const local = parts.shift() || "";
+      return (local.slice(0,1) || "•") + "•••@" + parts.join("@");
+    }
+    const digits = raw.replace(/\D/g,"");
+    return digits.length >= 7 ? "••••••" + digits.slice(-4) : (raw || "Customer");
+  }
   function updateAccountCard() {
     const session = readSession();
     if ($("sckProfileGreeting")) {
       const email = session?.user?.email || session?.user?.phone || "";
       const display = email ? (email.split("@")[0] || "Customer") : "Welcome";
       $("sckProfileGreeting").textContent = session ? "Hey, " + display : "Welcome to Smart Cheap Kart";
-      $("sckProfileEmail").textContent = session ? email : "Login karein aur apna account manage karein.";
+      $("sckProfileEmail").textContent = session ? maskAccountIdentity(email) : "Login karein aur apna account manage karein.";
       $("sckProfileWishlistCount")?.remove();
       const count = (() => { try { return JSON.parse(localStorage.getItem("sck_wishlist") || "[]").length; } catch (_) { return 0; }})();
       if ($("sckWishlistCount")) $("sckWishlistCount").textContent = String(count);
