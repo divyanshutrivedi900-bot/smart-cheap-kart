@@ -141,6 +141,29 @@
       if (label && navLabels[button.dataset.tab]) label.textContent = navLabels[button.dataset.tab];
     });
     if ($("sckPrefLanguage")) $("sckPrefLanguage").value = preferences.language;
+    const heading = $("sckPrefHeading");
+    const description = $("sckPrefDescription");
+    if (heading) heading.textContent = hi ? "पसंद और आसान उपयोग" : "Preferences & accessibility";
+    if (description) description.textContent = hi ? "भाषा, स्क्रीन, अक्षर और आवाज़ चुनें।" : "Choose your language, appearance, text size and voice.";
+    const languageLabel = $("sckPrefLanguageLabel");
+    const themeLabel = $("sckPrefThemeLabel");
+    const sizeLabel = $("sckPrefTextLabel");
+    if (languageLabel) languageLabel.textContent = t("Account language","अकाउंट की भाषा");
+    if (themeLabel) themeLabel.textContent = t("Appearance","दिखावट");
+    if (sizeLabel) sizeLabel.textContent = t("Text size","अक्षरों का आकार");
+    const themeOptions = $("sckPrefTheme")?.options;
+    if (themeOptions?.length === 3) {
+      themeOptions[0].textContent = t("Device setting","डिवाइस सेटिंग");
+      themeOptions[1].textContent = t("Light","लाइट");
+      themeOptions[2].textContent = t("Dark","डार्क");
+    }
+    const sizeOptions = $("sckPrefTextSize")?.options;
+    if (sizeOptions?.length === 2) {
+      sizeOptions[0].textContent = t("Normal","सामान्य");
+      sizeOptions[1].textContent = t("Large","बड़ा");
+    }
+    setButtonText("sckPrefReadAloud",t("🔊 Read account aloud","🔊 अकाउंट पढ़कर सुनाएँ"));
+    setButtonText("sckPrefStopVoice",t("Stop voice","आवाज़ रोकें"));
     const status = $("sckPrefStatus");
     if (status && !status.dataset.userMessage) status.textContent = t("Preferences are saved on this device.","पसंद इस डिवाइस पर सेव होती हैं।");
     if ($("sckAcPhoneUnavailableNote")) $("sckAcPhoneUnavailableNote").textContent =
@@ -209,9 +232,39 @@
     window.speechSynthesis.speak(utterance);
     if (status) { status.textContent = preferences.language === "hi" ? "अकाउंट की जानकारी पढ़ी जा रही है…" : "Reading account information…"; status.dataset.userMessage = "1"; }
   }
+  function installStyles() {
+    if ($("sckAccountPreferencesStyles")) return;
+    const style = document.createElement("style");
+    style.id = "sckAccountPreferencesStyles";
+    style.textContent = `
+      #sckAccountPreferences .sck-pref-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:12px 0}
+      #sckAccountPreferences .sck-ac-field{min-width:0}
+      #sckAccountPreferences select{width:100%;min-width:0;min-height:43px;border:1px solid #e1e5ef;border-radius:10px;padding:9px 10px;background:#fff;color:#30364a;font:inherit;font-size:12px}
+      #sckAccountPreferences .sck-pref-voice{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:8px}
+      #sckAccountPreferences .sck-pref-voice button{min-width:0;min-height:43px;padding:9px 10px;font-size:11px}
+      #sckPrefStatus{margin:10px 0 0;line-height:1.5}
+      .sck-phone-unavailable{margin:9px 0;padding:10px 11px;border:1px solid #e5e7ef;border-radius:10px;background:#f8f9fc;line-height:1.5}
+      body.sck-large-text #accountPanel{font-size:1.12rem}
+      body.sck-large-text #accountPanel p,body.sck-large-text #accountPanel label,body.sck-large-text #accountPanel button,body.sck-large-text #accountPanel input,body.sck-large-text #accountPanel textarea,body.sck-large-text #accountPanel select{font-size:1.08em}
+      body.sck-dark-mode{background:#101522!important;color:#e8ebf4!important}
+      body.sck-dark-mode .head,body.sck-dark-mode .panel,body.sck-dark-mode #accountPanel,body.sck-dark-mode #cartPanel,body.sck-dark-mode .sck-page,body.sck-dark-mode .sck-ac-section,body.sck-dark-mode .sck-ac-welcome{background:#182235!important;color:#e8ebf4!important;border-color:#354158!important}
+      body.sck-dark-mode .sck-ac-head{background:linear-gradient(115deg,#1c2942,#29263c)!important}
+      body.sck-dark-mode #accountPanel h2,body.sck-dark-mode #accountPanel h3,body.sck-dark-mode #accountPanel b,body.sck-dark-mode #accountPanel label,body.sck-dark-mode #accountPanel p{color:#e8ebf4}
+      body.sck-dark-mode #accountPanel .sck-ac-muted,body.sck-dark-mode #accountPanel .sck-ac-section-head p{color:#b4bdd0!important}
+      body.sck-dark-mode #accountPanel input,body.sck-dark-mode #accountPanel textarea,body.sck-dark-mode #accountPanel select{background:#111a2a!important;color:#f3f5fb!important;border-color:#43506b!important}
+      body.sck-dark-mode #sckAccountPreferences select{background:#111a2a;color:#f3f5fb;border-color:#43506b}
+      body.sck-dark-mode .sck-phone-unavailable{background:#202b3f;border-color:#46516a}
+      @media(max-width:560px){#sckAccountPreferences .sck-pref-grid{grid-template-columns:1fr 1fr}#sckAccountPreferences .sck-pref-grid label:first-child{grid-column:1/-1}}
+      @media(max-width:370px){#sckAccountPreferences .sck-pref-grid{grid-template-columns:1fr}#sckAccountPreferences .sck-pref-grid label:first-child{grid-column:auto}#sckAccountPreferences .sck-pref-voice{grid-template-columns:1fr}}
+      @media(prefers-reduced-motion:reduce){#sckAccountPreferences *{scroll-behavior:auto!important}}
+    `;
+    document.head.appendChild(style);
+  }
+
   function mount() {
     const panel = $("accountPanel"), member = $("sckAcMember");
-    if (!panel || !member || $("sckAccountPreferences")) return false;
+    if ($("sckAccountPreferences")) return true;
+    if (!panel || !member) return false;
     const section = document.createElement("section");
     section.id = "sckAccountPreferences";
     section.className = "sck-ac-section sck-ac-preferences";
@@ -250,6 +303,7 @@
     return true;
   }
   function init() {
+    installStyles();
     let attempts = 0;
     const tryMount = () => {
       attempts += 1;
