@@ -92,17 +92,24 @@
   }
 
   async function prefillDeliveryDetails(session){
+    const savedPin=(()=>{try{return localStorage.getItem("sck_delivery_location")||""}catch(_){return""}})();
+    if(/^[1-9][0-9]{5}$/.test(savedPin))$("sckCheckoutPin").value=savedPin;
     try{
       if(typeof window.authRequest!=="function")return;
       const rows=await window.authRequest("/rest/v1/customer_profiles?id=eq."+encodeURIComponent(session.user.id)+"&select=full_name,phone,address&limit=1",null,"GET",session.access_token);
       const profile=Array.isArray(rows)?rows[0]:null;
-      const savedPin=(()=>{try{return localStorage.getItem("sck_delivery_location")||""}catch(_){return""}})();
       const profileAddress=String(profile?.address||"");
       const addressPin=profileAddress.match(/\b([1-9][0-9]{5})\b/);
-      if(profile){$("sckCheckoutName").value=profile.full_name||"";$("sckCheckoutPhone").value=profile.phone||session.user.phone||"";$("sckCheckoutAddress").value=profileAddress.replace(/[,\s]*(?:PIN\s*:?)?\s*[1-9][0-9]{5}\s*$/i,"").trim();}
-      else if(session.user.phone)$("sckCheckoutPhone").value=session.user.phone;
-      $("sckCheckoutPin").value=/^[1-9][0-9]{5}$/.test(savedPin)?savedPin:(addressPin?.[1]||"");
-    }catch(_){if(session.user.phone)$("sckCheckoutPhone").value=session.user.phone;}
+      if(profile){
+        $("sckCheckoutName").value=profile.full_name||"";
+        $("sckCheckoutPhone").value=profile.phone||session.user.phone||"";
+        $("sckCheckoutAddress").value=profileAddress.replace(/[,\s]*(?:PIN\s*:?)?\s*[1-9][0-9]{5}\s*$/i,"").trim();
+      }else if(session.user.phone)$("sckCheckoutPhone").value=session.user.phone;
+      if(!/^[1-9][0-9]{5}$/.test(savedPin)&&addressPin)$("sckCheckoutPin").value=addressPin[1];
+    }catch(_){
+      if(session.user.phone)$("sckCheckoutPhone").value=session.user.phone;
+      if(/^[1-9][0-9]{5}$/.test(savedPin))$("sckCheckoutPin").value=savedPin;
+    }
   }
 
   async function openCheckout(){
