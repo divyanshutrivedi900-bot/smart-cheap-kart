@@ -171,7 +171,7 @@ async function inspectPage(page, name) {
     };
   });
 
-  await page.locator("#sckMainBottomBar button[data-tab='account']").click();
+  await page.evaluate(() => window.sckNavigate?.("account"));
   await page.waitForTimeout(350);
   const guestAccountProbe = await page.evaluate(() => {
     const $ = selector => document.querySelector(selector);
@@ -203,7 +203,7 @@ async function inspectPage(page, name) {
   assert(guestAccountProbe.phoneOtpUnavailableNote &&
          guestAccountProbe.phoneOtpInputHidden &&
          guestAccountProbe.phoneOtpButtonHidden,
-    name + ": disabled SMS provider is still presented as an available phone OTP option");
+    name + ": disabled SMS provider is still presented as an available phone OTP option: " + JSON.stringify(guestAccountProbe));
   assert(guestAccountProbe.adminCardHidden &&
          guestAccountProbe.welcomeCardHidden &&
          !/Administrator/i.test(guestAccountProbe.roleText),
@@ -232,6 +232,8 @@ async function inspectPage(page, name) {
   await page.locator("#sckPrefTheme").selectOption("system");
   await page.locator("#sckPrefTextSize").selectOption("normal");
   await page.locator("#sckPrefLanguage").selectOption("hi");
+  await page.evaluate(() => window.sckNavigate?.("home"));
+  await page.waitForTimeout(300);
 
   const operationsSource = fs.readFileSync(path.join(process.cwd(),"operations-center.js"),"utf8");
   const checkoutSource = fs.readFileSync(path.join(process.cwd(),"checkout-experience.js"),"utf8");
