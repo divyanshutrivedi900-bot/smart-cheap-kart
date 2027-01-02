@@ -44,6 +44,10 @@ function styles(){if($("sckOpsStyles"))return;const s=document.createElement("st
 #sckOpsPanel button{border:0;border-radius:10px;padding:11px 14px;background:#24294f;color:#fff;font-weight:800}
 #sckOpsPanel .ops-card{margin:10px 0;padding:12px;border:1px solid #e8eaf1;border-radius:12px}
 #sckOpsPanel .muted{color:#737b8d;font-size:12px}#sckOpsPanel .ops-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+#sckOpsPanel .ops-order-actions{display:flex;gap:7px;flex-wrap:wrap;margin:9px 0}
+#sckOpsPanel .ops-order-actions button{padding:9px 12px;font-size:11px}
+#sckOpsPanel .ops-order-actions button[data-order-decision="cancelled"]{background:#fff0f0;color:#a52b38;border:1px solid #f0c9ce}
+#sckOpsPanel .ops-pending-note{color:#79591e;background:#fff8e8;border:1px solid #f0dfb7;padding:8px 10px;border-radius:9px;font-size:11px}
 #sckOpsPanel .ops-accordion{margin:14px 0;border:1px solid #e7e9f1;border-radius:14px;background:#fbfbfe;overflow:hidden}
 #sckOpsPanel .ops-accordion>summary{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:14px;cursor:pointer;list-style:none;font-weight:850}
 #sckOpsPanel .ops-accordion>summary::-webkit-details-marker{display:none}
@@ -92,8 +96,17 @@ async function loadOrders(){
    if(!shipmentsByOrder.has(key))shipmentsByOrder.set(key,[]);
    shipmentsByOrder.get(key).push(shipment);
   }
-  $("sckOpsOrders").innerHTML="<h3>Order & shipment queue</h3>"+rows.map(o=>{const st=String(o.status||"").toLowerCase();const action=st==="confirmed"?'<button data-create="'+esc(o.id)+'">Create shipment</button>':st==="pending"?'Awaiting admin confirmation':st==="cancelled"?'Order cancelled':'Shipment workflow controls status';return '<article class="ops-card"><b>'+esc(o.customer_name||"Customer")+' · ₹'+Number(o.total_amount||0).toFixed(0)+'</b><p class="muted">'+esc(o.phone)+' · '+esc(o.shipping_address)+'<br>Order: '+esc(o.id)+' · '+esc(o.status)+'</p><div class="ops-row">'+action+'<span class="muted" data-shipment-for="'+esc(o.id)+'">Loading shipment…</span></div><div data-shipment-editor="'+esc(o.id)+'"></div></article>'}).join("")||"No orders yet.";
+  $("sckOpsOrders").innerHTML="<h3>Order & shipment queue</h3>"+rows.map(o=>{
+   const st=String(o.status||"pending").toLowerCase();
+   const action=st==="confirmed"
+    ? '<button type="button" data-create="'+esc(o.id)+'">Create shipment</button>'
+    : st==="pending"
+      ? '<div class="ops-pending-note">Customer order received · Awaiting store decision</div><div class="ops-order-actions"><button type="button" data-order-decision="confirmed" data-order-id="'+esc(o.id)+'">Confirm order</button><button type="button" data-order-decision="cancelled" data-order-id="'+esc(o.id)+'">Cancel order</button></div>'
+      : st==="cancelled"?'Order cancelled':'Shipment workflow controls status';
+   return '<article class="ops-card"><b>'+esc(o.customer_name||"Customer")+' · ₹'+Number(o.total_amount||0).toFixed(0)+'</b><p class="muted">'+esc(o.phone)+' · '+esc(o.shipping_address)+'<br>Order: '+esc(o.id)+' · '+esc(o.status)+'</p><div class="ops-row">'+action+'<span class="muted" data-shipment-for="'+esc(o.id)+'">Loading shipment…</span></div><div data-shipment-editor="'+esc(o.id)+'"></div></article>';
+  }).join("")||"No orders yet.";
   document.querySelectorAll("[data-create]").forEach(b=>b.onclick=()=>createShipment(b.dataset.create,b));
+  document.querySelectorAll("[data-order-decision]").forEach(b=>b.onclick=()=>setOrderDecision(b.dataset.orderId,b.dataset.orderDecision,b));
   for(const o of rows){
    const sh=shipmentsByOrder.get(String(o.id))||[];
    const node=document.querySelector('[data-shipment-for="'+o.id+'"]');
@@ -111,6 +124,29 @@ async function loadOrders(){
   }
   if(msg)msg.textContent="Queue refreshed";
  }catch(e){if(msg)msg.textContent="Access/error: "+e.message}
+}
+async function setOrderDecision(id,status,button){
+ const target=String(status||"").toLowerCase();
+ if(!/^[0-9a-f-]{36}$/i.test(String(id||"")))return;
+ if(!["confirmed","cancelled"].includes(target))return;
+ const message=target==="confirmed"
+  ?"Confirm this order? The warehouse/shipment workflow will become available after confirmation."
+  :"Cancel this customer order? This cannot be undone from this screen.";
+ if(!window.confirm(message))return;
+ const oldText=button?.textContent||"";
+ try{
+  if(button){button.disabled=true;button.textContent=target==="confirmed"?"Confirming…":"Cancelling…";}
+  await api("rpc/admin_set_order_pre_shipment_status",{
+   method:"POST",
+   body:JSON.stringify({p_order_id:id,p_new_status:target})
+  });
+  if($("sckOpsMessage"))$("sckOpsMessage").textContent=target==="confirmed"?"Order confirmed. Shipment creation is now available.":"Order cancelled.";
+  await loadOrders();
+ }catch(error){
+  if($("sckOpsMessage"))$("sckOpsMessage").textContent="Order update failed: "+(error.message||"Please retry.");
+ }finally{
+  if(button?.isConnected){button.disabled=false;button.textContent=oldText;}
+ }
 }
 async function createShipment(id,button){try{button.disabled=true;await api("rpc/admin_create_shipment",{method:"POST",body:JSON.stringify({p_order_id:id})});await loadOrders()}catch(e){alert("Shipment not created: "+e.message)}finally{button.disabled=false}}
 async function saveShipment(id,button){try{button.disabled=true;const root=button.closest("[data-shipment-card]");const carrier=root.querySelector("[data-carrier]").value.trim();const tracking_number=root.querySelector("[data-awb]").value.trim();const tracking_url=root.querySelector("[data-trackurl]").value.trim();const eta=root.querySelector("[data-eta]").value;const assigned=root.querySelector("[data-assigned]").value.trim();if(tracking_url&&!/^https:\/\//i.test(tracking_url))throw Error("Courier tracking URL must start with https://");if(eta&&!Number.isFinite(Date.parse(eta)))throw Error("Invalid estimated delivery date");await api("rpc/admin_update_shipment_details",{method:"POST",body:JSON.stringify({p_shipment_id:id,p_carrier:carrier||null,p_tracking_number:tracking_number||null,p_tracking_url:tracking_url||null,p_estimated_delivery_at:eta?new Date(eta).toISOString():null,p_assigned_staff_id:assigned||null})});alert("Courier, assignment and audit timeline saved.");await loadOrders()}catch(e){alert("Could not save shipment details: "+e.message)}finally{button.disabled=false}}
