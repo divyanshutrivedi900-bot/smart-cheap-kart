@@ -1,0 +1,37 @@
+name: Admin security branch validation
+
+on:
+  push:
+    branches:
+      - security/admin-mfa-device-gate
+
+permissions:
+  contents: read
+
+jobs:
+  syntax-and-security-contract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check JavaScript syntax
+        run: |
+          set -euo pipefail
+          for file in app-shell.js account-console.js site-navigation.js inventory-admin.js operations-center.js product-image-upload.js admin-security.js; do
+            node --check "$file"
+          done
+      - name: Check security contracts
+        run: |
+          set -euo pipefail
+          grep -q 'admin_verify_access' app-shell.js
+          grep -q 'SCK_ADMIN_SECURE' app-shell.js
+          grep -q 'auth.mfa.enroll' admin-security.js
+          grep -q 'auth.mfa.verify' admin-security.js
+          grep -q 'admin_register_device' admin-security.js
+          grep -q 'sck-device=' admin-security.js
+          grep -q 'Admin MFA and trusted browser gate' supabase/migrations/20270102163653_admin_mfa_trusted_device_enforcement_20270102.sql
+          grep -q 'revoke all on tables from anon, authenticated' supabase/migrations/20270102163729_restrict_future_public_api_privileges_20270102.sql
+          echo "Admin security source checks passed."

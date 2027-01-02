@@ -120,6 +120,8 @@
       adminMember=Array.isArray(rows)&&rows.some(row=>String(row.user_id)===String(session.user.id));
     }catch(_){adminMember=false;}}
     window.SCK_ADMIN_MEMBERSHIP=adminMember;
+    window.SCK_ADMIN_USER_ID=adminMember?String(session.user.id):"";
+    if(adminMember){try{localStorage.setItem("sck_admin_uid",String(session.user.id))}catch(_){}}
     window.SCK_ADMIN_SECURE=false;
     isAdmin=false;
     if(adminMember&&!window.SCK_CUSTOMER_MODE){try{const gate=await window.authRequest("/rest/v1/rpc/admin_verify_access",{}, "POST",session.access_token);isAdmin=gate===true||gate?.admin_verify_access===true;window.SCK_ADMIN_SECURE=isAdmin;}catch(_){isAdmin=false;}}

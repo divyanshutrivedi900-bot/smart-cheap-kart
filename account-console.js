@@ -288,6 +288,8 @@
       else window.SCK_ADMIN_SECURE=false;
     } catch (_) {
       isAdmin = false;
+      window.SCK_ADMIN_MEMBERSHIP=false;
+      window.SCK_ADMIN_SECURE=false;
     }
 
     const latestSession = getSession();
@@ -502,7 +504,7 @@
         String(latest.user.id) !== String(session.user.id)) return;
 
     if (admin) {
-      $("sckAcRole").textContent = "Customer account · Administrator";
+      $("sckAcRole").textContent = window.SCK_ADMIN_SECURE ? "Customer account · Administrator" : "Administrator · security setup required";
       $("sckAcAdmin").hidden = false;
     } else {
       $("sckAcRole").textContent = "Customer account";
