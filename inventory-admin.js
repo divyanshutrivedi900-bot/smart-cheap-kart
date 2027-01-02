@@ -112,8 +112,13 @@
           return;
         }
       }
+      const uploadedPaths = [];
       try {
         const check = await authRequest("/rest/v1/admin_users?select=user_id&user_id=eq."+encodeURIComponent(s.user.id),null,"GET",s.access_token);
+        if (window.sckSupabase?.auth?.getSession) {
+          const fresh = await window.sckSupabase.auth.getSession();
+          if (!fresh.error && fresh.data?.session?.access_token) s = fresh.data.session;
+        }
         if (!Array.isArray(check) || !check.length) throw new Error("Only authorized admins can manage product gallery.");
         const current = await authRequest("/rest/v1/products?id=eq."+encodeURIComponent(id)+"&select=gallery_images",null,"GET",s.access_token);
         if (!Array.isArray(current) || !current.length) throw new Error("Product not found.");
@@ -121,7 +126,6 @@
         if (existing.length + files.length > 12) throw new Error("A product gallery can contain up to 12 images.");
         const extByType = {"image/jpeg":"jpg","image/png":"png","image/webp":"webp","image/avif":"avif"};
         const uploaded = [];
-        const uploadedPaths = [];
         for (const file of files) {
           const key = (window.crypto?.randomUUID?.() || (Date.now()+"-"+Math.random().toString(36).slice(2)));
           const path = "products/"+id+"/"+key+"."+extByType[file.type];
@@ -146,7 +150,8 @@
         }
         const combined = [...new Set([...existing,...uploaded])];
         await authRequest("/rest/v1/products?id=eq."+encodeURIComponent(id),{gallery_images:combined},"PATCH",s.access_token);
-        await loadInventoryProducts();
+        uploadedPaths.length = 0; // Storage objects are now referenced by the saved product record.
+        await loadInventoryProducts().catch(() => {});
         alert(uploaded.length+" gallery photo(s) saved. Product detail page will show them.");
       } catch(error) {
         let cleanupSession = s;
