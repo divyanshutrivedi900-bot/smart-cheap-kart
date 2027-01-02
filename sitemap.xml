@@ -2,7 +2,20 @@
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url>
     <loc>https://divyanshutrivedi900-bot.github.io/smart-cheap-kart/</loc>
+    <lastmod>2027-01-02</lastmod>
     <changefreq>weekly</changefreq>
     <priority>1.0</priority>
+  </url>
+  <url>
+    <loc>https://divyanshutrivedi900-bot.github.io/smart-cheap-kart/privacy-policy.html</loc>
+    <lastmod>2027-01-02</lastmod>
+    <changefreq>yearly</changefreq>
+    <priority>0.4</priority>
+  </url>
+  <url>
+    <loc>https://divyanshutrivedi900-bot.github.io/smart-cheap-kart/account-deletion.html</loc>
+    <lastmod>2027-01-02</lastmod>
+    <changefreq>yearly</changefreq>
+    <priority>0.4</priority>
   </url>
 </urlset>
