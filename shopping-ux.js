@@ -43,9 +43,15 @@
     } else {
       lines.innerHTML = entries.map(({product:p,qty}) => {
         const src = safeImage(p.image_url);
+        const name = String(p.name || "");
+        const fallbackIcon = /earbud|headphone|headset|audio/i.test(name) ? "🎧"
+          : /mobile|phone|smartphone/i.test(name) ? "📱"
+          : /shoe|sandal|footwear/i.test(name) ? "👟"
+          : /watch/i.test(name) ? "⌚"
+          : /book/i.test(name) ? "📚" : (p.emoji && !/🛍|🛒/.test(p.emoji) ? p.emoji : "📦");
         const image = src
           ? '<img src="' + escapeHTML(src) + '" alt="' + escapeHTML(p.name) + '" loading="lazy">'
-          : '<span>' + escapeHTML(p.emoji || "🛍️") + '</span>';
+          : '<div class="sck-cart-no-image"><span aria-hidden="true">' + fallbackIcon + '</span><small>Product photo pending</small></div>';
         const old = Number(p.old) > Number(p.price) ? '<del>₹' + Number(p.old).toLocaleString("en-IN") + '</del>' : "";
         return '<article class="sck-cart-item" data-cart-id="' + escapeHTML(p.id) + '">' +
           '<div class="sck-cart-image">' + image + '</div>' +
@@ -55,7 +61,18 @@
       }).join("");
     }
 
-    totalEl.textContent = "Total: ₹" + total.toLocaleString("en-IN");
+    totalEl.textContent = "Subtotal: ₹" + total.toLocaleString("en-IN");
+    let summary = $("sckCartSummary");
+    if (!summary && lines.parentNode) {
+      summary = document.createElement("section");
+      summary.id = "sckCartSummary";
+      summary.setAttribute("aria-label","Order price summary");
+      lines.insertAdjacentElement("afterend",summary);
+    }
+    if (summary) summary.innerHTML =
+      '<div><span>Item subtotal</span><b>₹' + total.toLocaleString("en-IN") + '</b></div>' +
+      '<div><span>Delivery charges</span><b class="sck-cart-pending">Confirmed before order</b></div>' +
+      '<p>Final payable amount and delivery availability will be shown before you place the order.</p>';
     const checkout = document.querySelector('#cartPanel button[onclick="checkout()"]');
     if (checkout) {
       checkout.disabled = !entries.length;
@@ -122,7 +139,15 @@
     .sck-cart-empty button{margin-top:7px;border:0;border-radius:10px;background:#24264d;color:#fff;padding:11px 18px;font-weight:800}
     .sck-cart-item{display:flex;align-items:center;gap:12px;padding:13px 0;border-bottom:1px solid #e8eaf1}
     .sck-cart-image{width:92px;height:92px;flex:0 0 92px;display:grid;place-items:center;overflow:hidden;border-radius:12px;background:#f0efff}
-    .sck-cart-image img{width:100%;height:100%;object-fit:contain}.sck-cart-image span{font-size:42px}
+    .sck-cart-image img{width:100%;height:100%;object-fit:contain}
+    .sck-cart-no-image{display:grid;justify-items:center;gap:3px;text-align:center;padding:5px}
+    .sck-cart-no-image span{font-size:34px}
+    .sck-cart-no-image small{font-size:8px;color:#72798a}
+    #sckCartSummary{margin:12px 0;padding:13px 14px;border:1px solid #e7e8f1;border-radius:13px;background:#fafaff}
+    #sckCartSummary>div{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:4px 0;font-size:12px;color:#555d70}
+    #sckCartSummary>div b{color:#20243a;font-size:12px}
+    #sckCartSummary .sck-cart-pending{font-size:10px;color:#6858bd;text-align:right}
+    #sckCartSummary p{margin:7px 0 0;color:#777e8f;font-size:10px;line-height:1.45}
     .sck-cart-info{min-width:0;flex:1;display:grid;gap:5px}
     .sck-cart-info>b{font-size:14px;line-height:1.35;color:#22263a}
     .sck-cart-info>small{font-size:11px;color:#7a8191}
