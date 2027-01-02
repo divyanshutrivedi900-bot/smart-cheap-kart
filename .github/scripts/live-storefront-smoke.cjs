@@ -90,7 +90,11 @@ async function inspectPage(page, name) {
         canonical: $("link[rel='canonical']")?.href || "",
         ogTitle: $("meta[property='og:title']")?.content || "",
         ogUrl: $("meta[property='og:url']")?.content || "",
-        favicon: $("link[rel='icon']")?.getAttribute("href") || ""
+        favicon: $("link[rel='icon']")?.getAttribute("href") || "",
+        structuredData: $("script[type='application/ld+json']").map(node => {
+          try { const value = JSON.parse(node.textContent || "{}"); return {type:value["@type"],name:value.name,url:value.url}; }
+          catch (_) { return {invalid:true}; }
+        })
       },
       readyState: document.readyState,
       loadState: window.sckProductsLoadState,
@@ -158,6 +162,11 @@ async function inspectPage(page, name) {
          report.seo.ogTitle === report.title &&
          report.seo.favicon === "/smart-cheap-kart/favicon.svg",
     name + ": canonical, social preview or favicon metadata is inconsistent");
+  assert(report.seo.structuredData.length === 2 &&
+         report.seo.structuredData.every(item => !item.invalid) &&
+         report.seo.structuredData.some(item => item.type === "Organization" && item.name === "Smart Cheap Kart") &&
+         report.seo.structuredData.some(item => item.type === "WebSite" && item.url === report.seo.canonical),
+    name + ": structured data is missing or invalid");
   assert(report.loadState === "ready", name + ": Supabase catalogue did not load");
   assert(report.authSdkAvailable, name + ": Supabase Auth SDK was blocked or not initialized");
   assert(report.authControls.accountAuthMounted &&
