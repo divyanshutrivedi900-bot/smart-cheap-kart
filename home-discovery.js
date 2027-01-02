@@ -97,7 +97,7 @@
       ? '<img data-product-image="true" src="' + esc(image) + '" alt="' + esc(p.name) + '" width="360" height="360" loading="lazy" decoding="async">'
       : '<div class="sck-home-product-placeholder" role="img" aria-label="' + esc(p.name) + ' photo not uploaded"><span aria-hidden="true">' + fallbackIcon + '</span><small>फोटो जल्द जोड़ी जाएगी</small></div>';
     const price = Number(p.price || 0);
-    const old = Number(p.old ?? p.old_price ?? 0);
+    const old = Number(p.price_30d_lowest || 0);
     const discount = old > price && old > 0 ? Math.round((old - price) * 100 / old) : 0;
     const stock = Number(p.stock);
     const stockLabel = Number.isFinite(stock) ? (stock > 0 ? "स्टॉक उपलब्ध" : "अभी उपलब्ध नहीं") : "ऑर्डर से पहले पुष्टि";
@@ -161,7 +161,7 @@
         : '<div class="sck-home-empty">अभी खरीदने योग्य प्रोडक्ट उपलब्ध नहीं हैं। कृपया बाद में देखें।</div>';
     }
     const deals = items.filter((p) => {
-      const old = Number(p.old ?? p.old_price ?? 0);
+      const old = Number(p.price_30d_lowest || 0);
       return old > Number(p.price || 0) && old > 0;
     });
     const dealsSection = $("sckHomeDeals");
