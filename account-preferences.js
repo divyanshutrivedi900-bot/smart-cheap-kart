@@ -135,6 +135,57 @@
       : "Electronics and everyday essentials, all in one place.";
     const heroButton = document.querySelector(".hero .btn.gold");
     if (heroButton) heroButton.textContent = t("Explore products","प्रोडक्ट देखें");
+    const homeHeading = document.querySelector("#sckHomePicks .sck-home-heading h2");
+    const homeDescription = document.querySelector("#sckHomePicks .sck-home-heading p");
+    const homeEyebrow = document.querySelector("#sckHomePicks .sck-home-eyebrow");
+    const homeAll = document.querySelector("#sckHomePicks [data-home-catalog]");
+    if (homeHeading) homeHeading.textContent = t("Available products","अभी उपलब्ध प्रोडक्ट");
+    if (homeDescription) homeDescription.textContent = t("Browse products currently listed in the store.","स्टोर में मौजूद प्रोडक्ट देखें और कार्ट में जोड़ें।");
+    if (homeEyebrow) homeEyebrow.textContent = t("LIVE STORE CATALOGUE","स्टोर कैटलॉग");
+    if (homeAll) homeAll.textContent = t("View all →","सभी देखें →");
+    const coming = document.querySelector("#sckHomeComing");
+    if (coming) {
+      const title = coming.querySelector("strong");
+      if (title) title.textContent = t("More categories coming soon","और कैटेगरी जल्द आ रही हैं");
+      const copy = coming.querySelector("span:last-child");
+      if (copy && copy.childNodes.length > 1) copy.childNodes[1].textContent =
+        t("New categories will open when real products are added.","नई कैटेगरी वास्तविक प्रोडक्ट जुड़ने पर खुलेंगी।");
+    }
+    const service = document.querySelector("#sckHomeServiceStrip");
+    if (service) {
+      const cards = service.querySelectorAll("article");
+      const labels = hi ? [
+        ["कैश ऑन डिलीवरी","डिलीवरी पर भुगतान करें"],
+        ["सुरक्षित चेकआउट","अपने अकाउंट से ऑर्डर करें"],
+        ["ऑर्डर ट्रैकिंग","अकाउंट में स्थिति देखें"]
+      ] : [
+        ["Cash on Delivery","Pay when delivered"],
+        ["Secure checkout","Order with your account"],
+        ["Order tracking","Check status in Account"]
+      ];
+      cards.forEach((card,index) => {
+        if (!labels[index]) return;
+        const title = card.querySelector("b"), detail = card.querySelector("small");
+        if (title) title.textContent = labels[index][0];
+        if (detail) detail.textContent = labels[index][1];
+      });
+    }
+    const categoryNames = hi ? {
+      "All":"सभी प्रोडक्ट","Electronics":"इलेक्ट्रॉनिक्स","Fashion":"फैशन",
+      "Beauty":"ब्यूटी","Home & Kitchen":"होम","Grocery":"किराना",
+      "Sports":"खेल","Accessories":"एक्सेसरीज़"
+    } : {
+      "All":"All products","Electronics":"Electronics","Fashion":"Fashion",
+      "Beauty":"Beauty","Home & Kitchen":"Home","Grocery":"Grocery",
+      "Sports":"Sports","Accessories":"Accessories"
+    };
+    document.querySelectorAll("#sckCategoryRail button[data-category]").forEach(button => {
+      const label = button.querySelector("b");
+      if (label && categoryNames[button.dataset.category]) label.textContent = categoryNames[button.dataset.category];
+      const small = button.querySelector("small");
+      if (small && /जल्द आ रहा है|coming soon/i.test(small.textContent)) small.textContent = t("Coming soon","जल्द आ रहा है");
+      else if (small && /^\d+ प्रोडक्ट$/.test(small.textContent)) small.textContent = small.textContent.replace(" प्रोडक्ट", hi ? " प्रोडक्ट" : " products");
+    });
     const navLabels = {home:t("Home","होम"),categories:t("Categories","कैटेगरी"),offers:t("Offers","ऑफर"),account:t("Account","अकाउंट"),cart:t("Cart","कार्ट")};
     document.querySelectorAll("#sckMainBottomBar button[data-tab]").forEach(button => {
       const label = button.querySelector("small");
