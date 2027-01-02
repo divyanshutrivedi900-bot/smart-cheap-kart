@@ -42,7 +42,7 @@
     document.documentElement.dir=lang==="ur"?"rtl":"ltr";
     const set=(selector,value,root=document)=>{const node=$(selector,root);if(node&&node.textContent!==value)node.textContent=value};
     const setAttr=(selector,attr,value)=>{const node=$(selector);if(node&&node.getAttribute(attr)!==value)node.setAttribute(attr,value)};
-    const setLabel=(selector,value)=>{const node=$(selector);if(!node)return;const textNode=[...node.childNodes].find(item=>item.nodeType===3&&item.textContent.trim());if(textNode&&textNode.textContent.trim()!==value)textNode.textContent=value+" "};
+    const setLabel=(selector,value)=>{const field=$(selector);const node=field?.closest("label")||field;if(!node)return;const textNode=[...node.childNodes].find(item=>item.nodeType===3&&item.textContent.trim());if(textNode&&textNode.textContent.trim()!==value)textNode.textContent=value+" "};
     set(".top",t.ticker);
     setAttr("#search","placeholder",t.search);setAttr("#search","aria-label",t.search);
     set("#sckSearchSubmit",t.searchBtn);
