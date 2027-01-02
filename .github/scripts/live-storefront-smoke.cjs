@@ -429,13 +429,13 @@ async function inspectPage(page, name) {
       checkoutExperience: typeof window.sckOpenCheckout === "function",
       homeExperience: {
         picksVisible: Boolean($("#sckHomePicks") && !$("#sckHomePicks").hidden && getComputedStyle($("#sckHomePicks")).display !== "none"),
-        featuredProducts: $("#sckHomeProductRail .sck-home-product").filter(node => getComputedStyle(node.closest("#sckHomePicks")).display !== "none").length,
+        featuredProducts: $$("#sckHomeProductRail .sck-home-product").filter(node => getComputedStyle(node.closest("#sckHomePicks")).display !== "none").length,
         serviceStrip: Boolean($("#sckHomeServiceStrip") && getComputedStyle($("#sckHomeServiceStrip")).display !== "none"),
-        serviceCards: $("#sckHomeServiceStrip article").filter(node => getComputedStyle(node.closest("#sckHomeServiceStrip")).display !== "none").length,
+        serviceCards: $$("#sckHomeServiceStrip article").filter(node => getComputedStyle(node.closest("#sckHomeServiceStrip")).display !== "none").length,
         categoryChipsHiddenOnHome: getComputedStyle($("#categories")).display === "none" && getComputedStyle($("#catalog > .section")).display === "none",
         categoryRailPresent: Boolean($("#sckCategoryRail")),
         catalogueSectionPresent: Boolean($("#catalog") && $("#products")),
-        catalogueProductCount: $("#products .sck-product-card").length,
+        catalogueProductCount: $$("#products .sck-product-card").length,
         legacyWhatsAppOrderClaim: [...document.querySelectorAll(".trustbar b")].some(node => /WhatsApp Order/i.test(node.textContent))
       },
       productCards: cards.length,
