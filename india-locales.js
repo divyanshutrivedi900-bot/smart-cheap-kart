@@ -70,20 +70,20 @@
     set("label[for='sckDeliveryPin']",t.pinLabel);set("#sckDeliverySave",t.savePin);set("#sckDeliveryCancel",t.cancel);
     set("#sckDeliveryError",($("#sckDeliveryError")?.textContent||"").trim()?t.invalidPin:"");
     const note=$("#sckDeliveryDialog .sck-delivery-card>small");if(note&&note.textContent!==t.deliveryNote)note.textContent=t.deliveryNote;
-    $("#sckCategoryRail button[data-category]").forEach(button=>{const key=categoryKeys[button.dataset.category];const label=$("b",button);if(key&&label)setNodeText(label,t[key])});
-    $("#categories .chip").forEach(button=>{const match=(button.getAttribute("onclick")||"").match(/setCat\('([^']+)'\)/);const key=match&&categoryKeys[match[1]];if(key&&button.textContent!==t[key])button.textContent=t[key]});
+    $$("#sckCategoryRail button[data-category]").forEach(button=>{const key=categoryKeys[button.dataset.category];const label=$("b",button);if(key&&label)setNodeText(label,t[key])});
+    $$("#categories .chip").forEach(button=>{const match=(button.getAttribute("onclick")||"").match(/setCat\('([^']+)'\)/);const key=match&&categoryKeys[match[1]];if(key&&button.textContent!==t[key])button.textContent=t[key]});
     const countNode=$("#resultCount");if(countNode){const count=(countNode.textContent.match(/\d+/)||["0"])[0];const countText=count+(productCountSuffix[lang]||productCountSuffix.hi);if(countNode.textContent!==countText)countNode.textContent=countText}
 
     const nav={home:t.navHome,categories:t.navCategories,offers:t.navOffers,account:t.navAccount,cart:t.navCart};
-    $("#sckMainBottomBar button[data-tab], #sckMarketBottomBar button[data-tab]").forEach(button=>{const label=$("small",button);if(label&&nav[button.dataset.tab])setNodeText(label,nav[button.dataset.tab])});
+    $$("#sckMainBottomBar button[data-tab], #sckMarketBottomBar button[data-tab]").forEach(button=>{const label=$("small",button);if(label&&nav[button.dataset.tab])setNodeText(label,nav[button.dataset.tab])});
     set("#sckHomePicks .sck-home-eyebrow",t.eyebrow);set("#sckHomePicks h2",t.products);set("#sckHomePicks p",t.homeDesc);set("#sckHomePicks [data-home-catalog]",t.seeAll);
     const coming=$("#sckHomeComing");if(coming){set("#sckHomeComing strong",t.coming);const span=$("span:last-child",coming);if(span){const textNode=[...span.childNodes].find(n=>n.nodeType===3);if(textNode&&textNode.textContent.trim()!==t.comingDesc)textNode.textContent=t.comingDesc}}
     const service=$("#sckHomeServiceStrip");if(service){const rows=[[t.cod,t.codDesc],[t.secure,t.secureDesc],[t.tracking,t.trackingDesc]];$$("article",service).forEach((card,i)=>{if(rows[i]){set("b",rows[i][0]);set("small",rows[i][1])}})}
     $$(".sck-home-product-actions [data-action='add']").forEach(node=>{if(node.textContent!==t.add)node.textContent=t.add});
     $$(".sck-home-product-actions [data-action='view']").forEach(node=>{if(node.textContent!==t.view)node.textContent=t.view});
     $$(".sck-home-stock").forEach(node=>{if(node.textContent!==t.stock)node.textContent=t.stock});
-    $(".sck-home-product-placeholder small,.photo-placeholder small").forEach(node=>{if(node.textContent!==t.photoPending)node.textContent=t.photoPending});
-    $("#products .add").forEach(node=>{if(node.textContent!==t.add)node.textContent=t.add});
+    $$(".sck-home-product-placeholder small,.photo-placeholder small").forEach(node=>{if(node.textContent!==t.photoPending)node.textContent=t.photoPending});
+    $$("#products .add").forEach(node=>{if(node.textContent!==t.add)node.textContent=t.add});
     const noProducts=$("#products p");if(noProducts&&/No products found|कोई प्रोडक्ट नहीं मिला/i.test(noProducts.textContent))setNodeText(noProducts,lang==="en"?"No products found.":"कोई प्रोडक्ट नहीं मिला।");
     set("#cartPanel h2",t.cartTitle);set("#cartPanel .row button",t.close);
     const total=$("#cartTotal");if(total){const price=(total.textContent.match(/₹[\d,]+/)||[])[0]||"₹0";const label=t.subtotal+": "+price;if(total.textContent!==label)total.textContent=label}
