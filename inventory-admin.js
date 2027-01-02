@@ -521,7 +521,7 @@
     if (!s || !s.access_token) { alert("Admin session expire ho gaya. Dobara login karein."); return; }
     if (!name || !Number.isFinite(price) || price <= 0) { alert("Product name aur valid price bharein."); return; }
     if (!Number.isInteger(stock) || stock < 0) { alert("Opening stock 0 ya usse bada poora number hona chahiye."); return; }
-    if (oldPrice !== null && (!Number.isFinite(oldPrice) || oldPrice < price)) { alert("Old price current price se kam nahi ho sakta."); return; }
+    if (oldPrice !== null && (!Number.isFinite(oldPrice) || oldPrice <= price)) { alert("Old price current price se kam nahi ho sakta."); return; }
     if (imageUrl && !/^https:\/\//i.test(imageUrl)) { alert("Image URL https:// se shuru hona chahiye."); return; }
     try {
       await authRequest("/rest/v1/products", {
