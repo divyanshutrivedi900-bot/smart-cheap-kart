@@ -68,6 +68,15 @@ async function inspectPage(page, name) {
       title: document.title,
       readyState: document.readyState,
       loadState: window.sckProductsLoadState,
+      authControls: {
+        accountAuthMounted: $("#sckAcAuth") !== null,
+        googleLogin: $("#sckAcGoogleLogin") !== null,
+        mobilePhoneInput: $("#sckAcPhoneNumber") !== null,
+        sendOtpButton: $("#sckAcSendPhoneOtp") !== null,
+        verifyOtpButton: $("#sckAcVerifyPhoneOtp") !== null,
+        emailLogin: $("#sckAcLogin") !== null,
+        emailSignup: $("#sckAcSignup") !== null
+      },
       productCards: cards.length,
       productNames: cards.map(card => card.querySelector("h3")?.textContent?.trim()),
       legacyControls: {
@@ -112,6 +121,14 @@ async function inspectPage(page, name) {
   });
 
   assert(report.loadState === "ready", name + ": Supabase catalogue did not load");
+  assert(report.authControls.accountAuthMounted &&
+         report.authControls.googleLogin &&
+         report.authControls.mobilePhoneInput &&
+         report.authControls.sendOtpButton &&
+         report.authControls.verifyOtpButton &&
+         report.authControls.emailLogin &&
+         report.authControls.emailSignup,
+    name + ": Google, mobile OTP or email login controls are missing");
   assert(report.productCards > 0, name + ": no real product cards rendered");
   assert(report.legacyControls.oldFilterToolbar === false &&
          report.legacyControls.oldFilterButton === false &&
