@@ -461,6 +461,7 @@
       $("sckAcAdmin").hidden = true;
       const status = $("authStatus");
       if (status && status.textContent) status.style.display = "block";
+      document.dispatchEvent(new CustomEvent("sck:account-rendered"));
       return;
     }
 
@@ -492,6 +493,7 @@
     window.sckRefreshLinkedIdentityStatus?.();
     await loadProfile();
     if (renderId !== accountRenderSequence) return;
+    document.dispatchEvent(new CustomEvent("sck:account-rendered"));
   }
 
   function bindAuthRefresh() {
