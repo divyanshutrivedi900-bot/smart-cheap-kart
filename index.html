@@ -271,6 +271,7 @@ function sckNormalizeIndianPhone(value){
   throw new Error("India ka valid 10-digit mobile number +91 ke saath daalein.");
 }
 async function sckSendPhoneOtp(){
+  if(window.SCK_PHONE_OTP_AVAILABLE===false){authMessage("Mobile OTP abhi enable nahi hai. Google ya email se login karein.");return;}
   const input=document.getElementById("sckAcPhoneNumber");
   if(!sckSupabase){authMessage("Secure login library load nahi hui. Page refresh karein.");return;}
   let phone;try{phone=sckNormalizeIndianPhone(input?.value);}catch(e){authMessage(e.message);return;}
@@ -287,6 +288,7 @@ async function sckSendPhoneOtp(){
   finally{if(button){button.disabled=false;button.textContent="Send OTP";}}
 }
 async function sckVerifyPhoneOtp(){
+  if(window.SCK_PHONE_OTP_AVAILABLE===false){authMessage("Mobile OTP abhi enable nahi hai. Google ya email se login karein.");return;}
   const input=document.getElementById("sckAcPhoneNumber");
   const code=(document.getElementById("sckAcPhoneOtp")?.value||"").replace(/\D/g,"");
   let phone;try{phone=sckNormalizeIndianPhone(input?.value);}catch(e){authMessage(e.message);return;}
@@ -323,6 +325,7 @@ async function sckLinkGoogleIdentity(){
   }
 }
 async function sckSendLinkPhoneOtp(){
+  if(window.SCK_PHONE_OTP_AVAILABLE===false){const status=document.getElementById("sckAcLinkStatus");if(status)status.textContent="SMS provider configure hone ke baad phone login link kar sakte hain. Profile details mein number save kar sakte hain.";return;}
   if(!sckSupabase){authMessage("Secure login library load nahi hui. Page refresh karein.");return;}
   let current=null;
   try{current=(await sckSupabase.auth.getSession()).data.session;}catch(_){}
@@ -363,6 +366,7 @@ async function sckRefreshLinkedIdentityStatus(){
   }
 }
 async function sckVerifyLinkPhoneOtp(){
+  if(window.SCK_PHONE_OTP_AVAILABLE===false){const status=document.getElementById("sckAcLinkStatus");if(status)status.textContent="SMS provider configure hone ke baad phone login link kar sakte hain.";return;}
   if(!sckSupabase){authMessage("Secure login library load nahi hui. Page refresh karein.");return;}
   const input=document.getElementById("sckAcLinkPhoneNumber");
   const code=(document.getElementById("sckAcLinkPhoneOtp")?.value||"").replace(/\D/g,"");
@@ -450,6 +454,6 @@ async function loadSupabaseProducts(){
 
 loadSupabaseProducts();
 </script><script src="operations-center.js?v=7"></script>
-<script src="product-image-upload.js?v=3"></script><script src="store-upgrade.js?v=2"></script><script src="customer-orders.js?v=3"></script><script src="inventory-admin.js?v=6"></script><script src="app-shell.js?v=5"></script><script src="marketplace-ui.js?v=2"></script><script src="account-auth-fix.js?v=2"></script><script src="account-console.js?v=4"></script><script src="site-navigation.js?v=6"></script><script src="shopping-ux.js?v=1"></script><script src="home-discovery.js?v=2"></script><script src="product-reviews.js?v=1"></script><script src="catalog-experience.js?v=3"></script>
+<script src="product-image-upload.js?v=3"></script><script src="store-upgrade.js?v=2"></script><script src="customer-orders.js?v=3"></script><script src="inventory-admin.js?v=6"></script><script src="app-shell.js?v=5"></script><script src="marketplace-ui.js?v=2"></script><script src="account-auth-fix.js?v=2"></script><script src="account-console.js?v=5"></script><script src="account-preferences.js?v=1"></script><script src="site-navigation.js?v=6"></script><script src="shopping-ux.js?v=1"></script><script src="home-discovery.js?v=2"></script><script src="product-reviews.js?v=1"></script><script src="catalog-experience.js?v=3"></script>
 <script src="checkout-experience.js?v=1"></script>
 </body></html>
