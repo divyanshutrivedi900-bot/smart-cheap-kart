@@ -653,15 +653,16 @@ async function inspectPage(page, name) {
     const savedSession = localStorage.getItem("sck_auth_session");
     const priorRequest = window.authRequest;
     const priorAlert = window.alert;
-    let productWrites = 0;
+    const calls = [];
     const alerts = [];
+    const functionSource = typeof window.addProduct === "function" ? window.addProduct.toString() : "";
     try {
       localStorage.setItem("sck_auth_session",JSON.stringify({
         access_token:"qa-only-no-write-token",
         user:{id:"00000000-0000-4000-8000-000000000001"}
       }));
-      window.authRequest = async path => {
-        if (String(path).startsWith("/rest/v1/products")) productWrites += 1;
+      window.authRequest = async (path,body,method) => {
+        calls.push({path:String(path),method:String(method || "GET")});
         return [];
       };
       window.alert = message => alerts.push(String(message || ""));
@@ -671,10 +672,18 @@ async function inspectPage(page, name) {
       document.querySelector("#pdesc").value = "QA-only product validation";
       document.querySelector("#pimage").value = "";
       document.querySelector("#pstock").value = "5";
+      const photoValueBeforeCall = document.querySelector("#pimage")?.value ?? null;
       await window.addProduct();
+      const productPostWrites = calls.filter(call =>
+        call.path.startsWith("/rest/v1/products") && call.method.toUpperCase() === "POST"
+      ).length;
       return {
         supported:typeof window.addProduct === "function",
-        productWrites,
+        photoValueBeforeCall,
+        sourceHasPhotoGuard:functionSource.includes("Product photo upload karein"),
+        productPostWrites,
+        calls,
+        alerts,
         requiredMessage:alerts.some(message => /photo upload|product photo/i.test(message))
       };
     } finally {
@@ -685,9 +694,10 @@ async function inspectPage(page, name) {
       else localStorage.setItem("sck_auth_session",savedSession);
     }
   });
-  assert(noPhotoProductProbe.supported && noPhotoProductProbe.productWrites === 0 &&
+  assert(noPhotoProductProbe.supported && noPhotoProductProbe.photoValueBeforeCall === "" &&
+         noPhotoProductProbe.sourceHasPhotoGuard && noPhotoProductProbe.productPostWrites === 0 &&
          noPhotoProductProbe.requiredMessage,
-    name + ": Admin allowed a new product without a photo: " + JSON.stringify(noPhotoProductProbe));
+    name + ": Admin photo guard did not block a product POST: " + JSON.stringify(noPhotoProductProbe));
 
   assert(report.seo.description.length >= 60, name + ": SEO description is missing or too short");
   assert(report.seo.canonical === "https://divyanshutrivedi900-bot.github.io/smart-cheap-kart/" &&
