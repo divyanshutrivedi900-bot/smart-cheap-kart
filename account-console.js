@@ -73,6 +73,20 @@
           <div class="sck-ac-profile-actions"><button type="button" class="sck-ac-primary" id="sckSaveProfile">Save profile</button><span id="sckProfileStatus" role="status"></span></div>
         </section>
 
+        <section class="sck-ac-section" id="sckAcIdentityLinks">
+          <div class="sck-ac-section-head"><div><h3>Login methods</h3><p>Connect Google and a verified mobile number to this same account.</p></div><span class="sck-ac-icon">🔗</span></div>
+          <button type="button" class="sck-ac-google" id="sckAcLinkGoogle"><span class="sck-ac-google-mark">G</span>Link Google to this account</button>
+          <div class="sck-ac-auth-divider"><span>LINK VERIFIED MOBILE</span></div>
+          <label class="sck-ac-field">Mobile number<input id="sckAcLinkPhoneNumber" type="tel" inputmode="tel" autocomplete="tel" maxlength="16" placeholder="+91 98765 43210"></label>
+          <button type="button" class="sck-ac-primary sck-ac-full" id="sckAcLinkPhoneSend">Send verification OTP</button>
+          <div id="sckAcLinkPhoneOtpPanel" class="sck-ac-phone-verify" hidden>
+            <label class="sck-ac-field">6-digit verification OTP<input id="sckAcLinkPhoneOtp" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" placeholder="Enter OTP"></label>
+            <button type="button" class="sck-ac-primary sck-ac-full" id="sckAcLinkPhoneVerify">Verify & link mobile</button>
+          </div>
+          <p class="sck-ac-auth-note">Link while signed in to your existing account. This keeps the same customer ID, order history and admin permissions. Do not use Create account to add another login method.</p>
+          <div id="sckAcLinkStatus" class="sck-ac-muted" role="status" aria-live="polite"></div>
+        </section>
+
         <section class="sck-ac-section">
           <div class="sck-ac-section-head"><div><h3>Recent orders</h3><p>Latest orders placed using this account</p></div><span class="sck-ac-icon">📦</span></div>
           <div id="sckAcOrderList" class="sck-ac-order-list"><p class="sck-ac-muted">Orders load when you open Account.</p></div>
@@ -115,6 +129,9 @@
     $("sckAcSendPhoneOtp").addEventListener("click", () => window.sckSendPhoneOtp?.());
     $("sckAcVerifyPhoneOtp").addEventListener("click", () => window.sckVerifyPhoneOtp?.());
     $("sckAcResendPhoneOtp").addEventListener("click", () => window.sckSendPhoneOtp?.());
+    $("sckAcLinkGoogle").addEventListener("click", () => window.sckLinkGoogleIdentity?.());
+    $("sckAcLinkPhoneSend").addEventListener("click", () => window.sckSendLinkPhoneOtp?.());
+    $("sckAcLinkPhoneVerify").addEventListener("click", () => window.sckVerifyLinkPhoneOtp?.());
     $("logoutButton").addEventListener("click", () => window.signOut?.());
     $("sckSaveProfile").addEventListener("click", saveProfile);
     $("sckAcOrdersShortcut").addEventListener("click", () => {
@@ -159,6 +176,7 @@
       .sck-ac-auth-divider:before,.sck-ac-auth-divider:after{content:"";height:1px;flex:1;background:#eceef3}
       .sck-ac-phone-verify{margin-top:10px;padding:11px;border:1px solid #e4e7f0;border-radius:11px;background:#f8f9fd}
       .sck-ac-auth-note{margin:12px 0 0;color:#7b8290;font-size:10px;line-height:1.5}
+      #sckAcLinkStatus{margin-top:9px;line-height:1.5;overflow-wrap:anywhere}
       .sck-ac-auth h3,.sck-ac-section h3{margin:0;color:#22263a;font-size:16px}
       .sck-ac-auth>p,.sck-ac-section-head p{margin:4px 0 12px;color:#7a8191;font-size:11px;line-height:1.4}
       .sck-ac-field{display:grid;gap:6px;margin:11px 0;color:#4d5568;font-size:12px;font-weight:700}
