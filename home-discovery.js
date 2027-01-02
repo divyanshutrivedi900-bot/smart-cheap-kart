@@ -86,9 +86,16 @@
   function productMarkup(p) {
     const id = esc(p.id);
     const image = String(p.image_url || "").trim();
+    const name = String(p.name || "");
+    const fallbackIcon = /earbud|headphone|headset|audio/i.test(name) ? "🎧"
+      : /mobile|phone|smartphone/i.test(name) ? "📱"
+      : /shoe|sandal|footwear/i.test(name) ? "👟"
+      : /watch/i.test(name) ? "⌚"
+      : /book/i.test(name) ? "📚"
+      : (p.emoji && !/🛍|🛒/.test(p.emoji) ? p.emoji : (categoryIcons[p.cat || p.category] || "📦"));
     const media = image.startsWith("https://")
       ? '<img data-product-image="true" src="' + esc(image) + '" alt="' + esc(p.name) + '" width="360" height="360" loading="lazy" decoding="async">'
-      : '<span class="sck-home-product-placeholder" aria-hidden="true">' + esc(p.emoji || categoryIcons[p.cat || p.category] || "🛍️") + '</span>';
+      : '<div class="sck-home-product-placeholder" role="img" aria-label="' + esc(p.name) + ' photo not uploaded"><span aria-hidden="true">' + fallbackIcon + '</span><small>फोटो जल्द जोड़ी जाएगी</small></div>';
     const price = Number(p.price || 0);
     const old = Number(p.old ?? p.old_price ?? 0);
     const discount = old > price && old > 0 ? Math.round((old - price) * 100 / old) : 0;
