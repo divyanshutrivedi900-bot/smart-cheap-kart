@@ -595,7 +595,7 @@
     window.renderAdmin?.();
     window.renderProducts?.();
     setTimeout(addInventoryField, 700);
-    window.loadSupabaseProducts?.();
+    // index.html already performs the single initial catalogue request; do not fetch it again here.
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);
   else init();

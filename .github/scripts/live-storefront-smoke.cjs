@@ -160,6 +160,12 @@ async function inspectPage(page, name) {
          JSON.stringify(localeObserverProbe.servicesBefore) === JSON.stringify(localeObserverProbe.servicesAfter),
     name + ": locale MutationObserver kept changing unrelated storefront text: " + JSON.stringify(localeObserverProbe));
 
+  const productFetchCount = navigationTrace.filter(item =>
+    item.event === "request" && item.url.includes("/rest/v1/products")
+  ).length;
+  assert(productFetchCount <= 1,
+    name + ": initial catalogue loaded more than once (" + productFetchCount + " product requests)");
+
   const deliveryProbe = await page.evaluate(() => {
     const previous = localStorage.getItem("sck_delivery_location");
     const button = document.querySelector("#sckDeliveryButton");
