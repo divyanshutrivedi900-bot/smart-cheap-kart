@@ -142,7 +142,7 @@ async function inspectPage(page, name) {
         bulkImportFileInput: $("#sckBulkProductCsvFile") !== null,
         bulkImportTemplateButton: $("#sckBulkProductTemplateButton") !== null,
         bulkImportButton: $("#sckBulkProductImportButton") !== null,
-        newProductUploadButton: $("#sckImageUploadButton").length,
+        newProductUploadButton: $$("#sckImageUploadButton").length,
         productRows: $$("#adminProducts .adminItem").length,
         replacePhotoButtons: $$("#adminProducts [data-edit-image]").length,
         photoStatusRows: $$("#adminProducts [data-photo-status]").length,
