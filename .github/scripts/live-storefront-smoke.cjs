@@ -91,7 +91,7 @@ async function inspectPage(page, name) {
         ogTitle: $("meta[property='og:title']")?.content || "",
         ogUrl: $("meta[property='og:url']")?.content || "",
         favicon: $("link[rel='icon']")?.getAttribute("href") || "",
-        structuredData: $("script[type='application/ld+json']").map(node => {
+        structuredData: $$("script[type='application/ld+json']").map(node => {
           try { const value = JSON.parse(node.textContent || "{}"); return {type:value["@type"],name:value.name,url:value.url}; }
           catch (_) { return {invalid:true}; }
         })
