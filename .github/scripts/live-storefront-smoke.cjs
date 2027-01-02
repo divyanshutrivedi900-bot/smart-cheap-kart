@@ -68,6 +68,7 @@ async function inspectPage(page, name) {
       title: document.title,
       readyState: document.readyState,
       loadState: window.sckProductsLoadState,
+      authSdkAvailable: Boolean(window.sckSupabase && window.sckSupabase.auth),
       authControls: {
         accountAuthMounted: $("#sckAcAuth") !== null,
         googleLogin: $("#sckAcGoogleLogin") !== null,
@@ -122,6 +123,7 @@ async function inspectPage(page, name) {
   });
 
   assert(report.loadState === "ready", name + ": Supabase catalogue did not load");
+  assert(report.authSdkAvailable, name + ": Supabase Auth SDK was blocked or not initialized");
   assert(report.authControls.accountAuthMounted &&
          report.authControls.googleLogin &&
          report.authControls.mobilePhoneInput &&
