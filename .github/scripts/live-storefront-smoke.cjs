@@ -136,8 +136,12 @@ async function inspectPage(page, name) {
         productImageUrlInputPresent: $("#pimage") !== null,
         oldPriceInputPresent: $("#pold") !== null,
         openingStockInputPresent: $("#pstock") !== null,
-        productCreateReadsOldPrice: typeof window.addProduct === "function" && window.addProduct.toString().includes("old_price:oldPrice"),
-        productCreateUsesEnteredStock: typeof window.addProduct === "function" && window.addProduct.toString().includes("stock,is_active:true"),
+        productCreateReadsOldPrice: typeof window.addProduct === "function" && window.addProduct.toString().includes("old_price: oldPrice"),
+        productCreateUsesEnteredStock: typeof window.addProduct === "function" && window.addProduct.toString().includes("image_url: imageUrl || null, stock, is_active: true"),
+        bulkImportPanel: $("#sckBulkProductImport") !== null,
+        bulkImportFileInput: $("#sckBulkProductCsvFile") !== null,
+        bulkImportTemplateButton: $("#sckBulkProductTemplateButton") !== null,
+        bulkImportButton: $("#sckBulkProductImportButton") !== null,
         newProductUploadButton: $("#sckImageUploadButton").length,
         productRows: $$("#adminProducts .adminItem").length,
         replacePhotoButtons: $$("#adminProducts [data-edit-image]").length,
@@ -159,6 +163,25 @@ async function inspectPage(page, name) {
       cssBottomSpace: getComputedStyle(document.documentElement).getPropertyValue("--sck-bottom-content-space").trim()
     };
   });
+
+  await page.evaluate(() => {
+    const input = document.querySelector("#sckBulkProductCsvFile");
+    if (!input) return;
+    const csv = 'name,category,price,old_price,description,image_url,stock\\n"QA CSV Speaker",Electronics,249,399,"portable, wireless",,8';
+    const file = new File([csv], "qa-products.csv", {type:"text/csv"});
+    Object.defineProperty(input, "files", {configurable:true, value:[file]});
+    input.dispatchEvent(new Event("change", {bubbles:true}));
+  });
+  await page.waitForFunction(() =>
+    document.querySelector("#sckBulkProductImportStatus")?.textContent.includes("1 product row(s) valid"),
+    null, {timeout:8000});
+  const bulkImportProbe = await page.evaluate(() => ({
+    status: document.querySelector("#sckBulkProductImportStatus")?.textContent || "",
+    preview: document.querySelector("#sckBulkProductImportPreview")?.textContent || "",
+    importEnabled: document.querySelector("#sckBulkProductImportButton")?.disabled === false
+  }));
+  assert(bulkImportProbe.preview.includes("Valid rows: 1") && bulkImportProbe.importEnabled,
+    name + ": CSV preview or valid-row import preparation failed: " + JSON.stringify(bulkImportProbe));
 
   assert(report.seo.description.length >= 60, name + ": SEO description is missing or too short");
   assert(report.seo.canonical === "https://divyanshutrivedi900-bot.github.io/smart-cheap-kart/" &&
@@ -209,6 +232,11 @@ async function inspectPage(page, name) {
          report.adminImageTools.productCreateReadsOldPrice &&
          report.adminImageTools.productCreateUsesEnteredStock,
     name + ": Admin product creation is not wired to old price and opening stock");
+  assert(report.adminImageTools.bulkImportPanel &&
+         report.adminImageTools.bulkImportFileInput &&
+         report.adminImageTools.bulkImportTemplateButton &&
+         report.adminImageTools.bulkImportButton,
+    name + ": Admin bulk CSV importer is missing or incomplete");
   assert(report.adminImageTools.productRows > 0 &&
          report.adminImageTools.replacePhotoButtons === report.adminImageTools.productRows &&
          report.adminImageTools.photoStatusRows === report.adminImageTools.productRows,
