@@ -79,7 +79,8 @@ async function inspectPage(page, name) {
         emailSignup: $("#sckAcSignup") !== null,
         linkGoogle: $("#sckAcLinkGoogle") !== null,
         linkPhoneSend: $("#sckAcLinkPhoneSend") !== null,
-        linkPhoneVerify: $("#sckAcLinkPhoneVerify") !== null
+        linkPhoneVerify: $("#sckAcLinkPhoneVerify") !== null,
+        linkedMethodsStatus: $("#sckAcLinkedMethods") !== null
       },
       checkoutExperience: typeof window.sckOpenCheckout === "function",
       productCards: cards.length,
@@ -136,7 +137,8 @@ async function inspectPage(page, name) {
          report.authControls.emailSignup &&
          report.authControls.linkGoogle &&
          report.authControls.linkPhoneSend &&
-         report.authControls.linkPhoneVerify,
+         report.authControls.linkPhoneVerify &&
+         report.authControls.linkedMethodsStatus,
     name + ": Google, mobile OTP, email login or same-account identity-link controls are missing");
   assert(report.checkoutExperience, name + ": secure checkout experience did not load");
   assert(report.productCards > 0, name + ": no real product cards rendered");
