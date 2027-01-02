@@ -143,13 +143,16 @@
     const wrap=document.createElement("div");wrap.className="sck-checkout-success";
     const mark=document.createElement("div");mark.className="sck-checkout-success-mark";mark.textContent="✓";mark.setAttribute("aria-hidden","true");
     const heading=document.createElement("h3");heading.textContent="Order placed successfully!";
-    const note=document.createElement("p");note.textContent="Your order is saved securely. Keep the order ID for future support.";
+    let accountLanguage="hi";try{accountLanguage=JSON.parse(localStorage.getItem("sck_preferences_v1")||"{}").language==="en"?"en":"hi"}catch(_){}
+    const note=document.createElement("p");note.textContent=accountLanguage==="hi"
+      ?"आपका ऑर्डर सुरक्षित रूप से मिल गया है। स्टोर डिस्पैच से पहले इसे कन्फर्म करेगा। आपको दोबारा कन्फर्म करने की जरूरत नहीं है।"
+      :"Your order is saved securely. The store will confirm it before dispatch. You do not need to confirm again.";
     const idNode=document.createElement("span");idNode.className="sck-checkout-orderid";idNode.textContent="Order ID: "+order.orderId;
     const total=document.createElement("div");total.className="sck-checkout-total";
     const totalLabel=document.createElement("span");totalLabel.textContent="Server-confirmed total";
     const totalValue=document.createElement("span");totalValue.textContent=money(order.total);total.append(totalLabel,totalValue);
     const actions=document.createElement("div");actions.className="sck-checkout-success-actions";
-    const whatsapp=document.createElement("a");whatsapp.className="sck-checkout-whatsapp";whatsapp.href=waUrl;whatsapp.target="_blank";whatsapp.rel="noopener noreferrer";whatsapp.textContent="Continue on WhatsApp";
+    const whatsapp=document.createElement("a");whatsapp.className="sck-checkout-whatsapp";whatsapp.href=waUrl;whatsapp.target="_blank";whatsapp.rel="noopener noreferrer";whatsapp.textContent=accountLanguage==="hi"?"WhatsApp पर ऑर्डर विवरण साझा करें (वैकल्पिक)":"Share order details on WhatsApp (optional)";
     const done=document.createElement("button");done.type="button";done.className="sck-checkout-secondary";done.textContent="Continue shopping";done.addEventListener("click",closeDialog);
     actions.append(whatsapp,done);wrap.append(mark,heading,note,idNode,total,actions);view.appendChild(wrap);
   }
