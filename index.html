@@ -429,7 +429,7 @@ async function loadSupabaseProducts(){
   const url="https://lxuvisuylgtxnhplwjgc.supabase.co/rest/v1/products?select=id,name,description,price,old_price,category,image_url,gallery_images,stock,is_active,created_at&is_active=eq.true";
   const key="sb_publishable_vpwfZ5c1-yXoQ0jMZVvxcA_2dbZjF0m";
   try{
-    const response=await fetch(url,{headers:{apikey:key,Authorization:"Bearer "+key}});
+    const response=await fetch(url,{headers:{apikey:key}});
     if(!response.ok)throw new Error("Supabase error: "+response.status);
     const data=await response.json();
     const liveProducts=Array.isArray(data)?data.filter(p=>!/^test product$/i.test(String(p.name||"").trim())&&!/demo product/i.test(String(p.name||""))):[];
