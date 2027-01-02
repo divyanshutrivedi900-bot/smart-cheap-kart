@@ -123,6 +123,27 @@
   // Shared, admin-verified upload helper for both new and existing products.
   window.sckUploadProductImage = uploadProductImage;
 
+  // Capture the Admin button before any legacy inline addProduct handler runs.
+  // This keeps photo-less or non-HTTPS products out of the catalogue even if a stale handler is present.
+  document.addEventListener("click", event => {
+    const button = event.target?.closest?.('#adminPanel button[onclick="addProduct()"]');
+    if (!button) return;
+    const imageUrl = String($("pimage")?.value || "").trim();
+    let valid = false;
+    try { valid = Boolean(imageUrl) && new URL(imageUrl).protocol === "https:"; } catch (_) {}
+    if (valid) return;
+    event.preventDefault();
+    event.stopPropagation();
+    event.stopImmediatePropagation();
+    const message = imageUrl
+      ? "Product photo URL valid HTTPS image hona chahiye."
+      : "Product photo upload karein ya valid HTTPS image URL add karein. Photo ke bina product publish nahi hoga.";
+    const status = $("sckImageUploadStatus");
+    if (status) status.textContent = message;
+    $("sckImageFile")?.focus();
+    alert(message);
+  }, true);
+
   function mount() {
     const url = $("pimage");
     if (!url || $("sckImageUpload")) return;

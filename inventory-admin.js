@@ -50,7 +50,7 @@
     heading.style.margin = "0 0 6px";
     const help = document.createElement("p");
     help.className = "muted";
-    help.textContent = "Spreadsheet se 1–100 products ek saath import karein. Required columns: name, category, price. Optional: old_price (enter only the verified lowest price in the previous 30 days; otherwise leave blank), description, image_url, stock (default 10).";
+    help.textContent = "Spreadsheet se 1–100 products ek saath import karein. Required columns: name, category, price, image_url (HTTPS product photo). Optional: old_price (enter only the verified lowest price in the previous 30 days; otherwise leave blank), description, stock (default 10).";
     const actions = document.createElement("div");
     actions.style.cssText = "display:flex;gap:8px;flex-wrap:wrap;align-items:center";
     const fileLabel = document.createElement("label");
@@ -124,7 +124,7 @@
           String(cell || "").replace(index === 0 ? /^\uFEFF/ : /$^/, "").trim().toLowerCase().replace(/[\s-]+/g, "_")
         );
         if (new Set(headers).size !== headers.length) throw new Error("CSV header mein duplicate column names hain.");
-        for (const required of ["name","category","price"]) {
+        for (const required of ["name","category","price","image_url"]) {
           if (!headers.includes(required)) throw new Error("Required column missing: " + required);
         }
         const dataRows = rows.slice(1);
@@ -152,7 +152,9 @@
           if (oldPrice !== null && (!Number.isFinite(oldPrice) || oldPrice <= price)) errors.push("old_price current price se zyada hona chahiye");
           if (!Number.isInteger(stock) || stock < 0) errors.push("stock 0 ya usse bada poora number hona chahiye");
           if (description.length > 1000) errors.push("description maximum 1000 characters ho sakta hai");
-          if (imageUrl) {
+          if (!imageUrl) {
+            errors.push("image_url required hai; HTTPS product photo URL add karein");
+          } else {
             try { if (new URL(imageUrl).protocol !== "https:") errors.push("image_url HTTPS hona chahiye"); }
             catch (_) { errors.push("image_url valid HTTPS URL hona chahiye"); }
           }
@@ -162,7 +164,7 @@
           if (errors.length) pendingErrors.push("Row " + rowNumber + ": " + errors.join("; "));
           else pendingProducts.push({
             name, category, price, old_price:oldPrice, description,
-            image_url:imageUrl || null, stock, is_active:true
+            image_url:imageUrl, stock, is_active:true
           });
         });
         if (!pendingProducts.length && !pendingErrors.length) throw new Error("CSV mein import karne ke liye product rows nahi hain.");

@@ -627,9 +627,28 @@ async function inspectPage(page, name) {
          orderSource.includes("awaitingStore"),
     name + ": customer order timeline is missing the store-pending explanation");
 
+  const qaCsvMissingPhoto = Buffer.from([
+    "name,category,price,old_price,description,image_url,stock",
+    '"QA CSV Missing Photo",Electronics,249,399,"portable, wireless",,8'
+  ].join("\n"), "utf8");
+  await page.locator("#sckBulkProductCsvFile").setInputFiles({
+    name:"qa-products-missing-photo.csv",
+    mimeType:"text/csv",
+    buffer:qaCsvMissingPhoto
+  });
+  await page.waitForFunction(() =>
+    /image_url|required/i.test(document.querySelector("#sckBulkProductImportStatus")?.textContent || ""),
+    null, {timeout:8000});
+  const missingPhotoCsvProbe = await page.evaluate(() => ({
+    status:document.querySelector("#sckBulkProductImportStatus")?.textContent || "",
+    importDisabled:document.querySelector("#sckBulkProductImportButton")?.disabled !== false
+  }));
+  assert(missingPhotoCsvProbe.importDisabled && /image_url|required/i.test(missingPhotoCsvProbe.status),
+    name + ": CSV importer accepted a product without a photo: " + JSON.stringify(missingPhotoCsvProbe));
+
   const qaCsv = Buffer.from([
     "name,category,price,old_price,description,image_url,stock",
-    '"QA CSV Speaker",Electronics,249,399,"portable, wireless",,8'
+    '"QA CSV Speaker",Electronics,249,399,"portable, wireless",https://images.example.invalid/qa-speaker.png,8'
   ].join("\n"), "utf8");
   await page.locator("#sckBulkProductCsvFile").setInputFiles({
     name:"qa-products.csv",
@@ -647,57 +666,34 @@ async function inspectPage(page, name) {
   assert(bulkImportProbe.preview.includes("Valid rows: 1") && bulkImportProbe.importEnabled,
     name + ": CSV preview or valid-row import preparation failed: " + JSON.stringify(bulkImportProbe));
 
-  const noPhotoProductProbe = await page.evaluate(async () => {
-    const ids = ["pname","pprice","pold","pcat","pdesc","pimage","pstock"];
-    const savedValues = Object.fromEntries(ids.map(id => [id, document.getElementById(id)?.value ?? ""]));
-    const savedSession = localStorage.getItem("sck_auth_session");
-    const priorRequest = window.authRequest;
-    const priorAlert = window.alert;
-    const calls = [];
+  const productPhotoGuardProbe = await page.evaluate(() => {
+    const input = document.querySelector("#pimage");
+    const button = document.querySelector('#adminPanel button[onclick="addProduct()"]');
+    if (!input || !button) return {supported:false};
+    const previousValue = input.value;
+    const originalAddProduct = window.addProduct;
+    const originalAlert = window.alert;
+    let addHandlerCalls = 0;
     const alerts = [];
-    const functionSource = typeof window.addProduct === "function" ? window.addProduct.toString() : "";
     try {
-      localStorage.setItem("sck_auth_session",JSON.stringify({
-        access_token:"qa-only-no-write-token",
-        user:{id:"00000000-0000-4000-8000-000000000001"}
-      }));
-      window.authRequest = async (path,body,method) => {
-        calls.push({path:String(path),method:String(method || "GET")});
-        return [];
-      };
+      window.addProduct = () => { addHandlerCalls += 1; };
       window.alert = message => alerts.push(String(message || ""));
-      document.querySelector("#pname").value = "QA Photo Guard Product";
-      document.querySelector("#pprice").value = "123";
-      document.querySelector("#pold").value = "";
-      document.querySelector("#pdesc").value = "QA-only product validation";
-      document.querySelector("#pimage").value = "";
-      document.querySelector("#pstock").value = "5";
-      const photoValueBeforeCall = document.querySelector("#pimage")?.value ?? null;
-      await window.addProduct();
-      const productPostWrites = calls.filter(call =>
-        call.path.startsWith("/rest/v1/products") && call.method.toUpperCase() === "POST"
-      ).length;
+      input.value = "";
+      button.click();
       return {
-        supported:typeof window.addProduct === "function",
-        photoValueBeforeCall,
-        sourceHasPhotoGuard:functionSource.includes("Product photo upload karein"),
-        productPostWrites,
-        calls,
-        alerts,
+        supported:true,
+        addHandlerCalls,
         requiredMessage:alerts.some(message => /photo upload|product photo/i.test(message))
       };
     } finally {
-      ids.forEach(id => { const node=document.getElementById(id); if(node) node.value=savedValues[id]; });
-      window.authRequest = priorRequest;
-      window.alert = priorAlert;
-      if(savedSession===null) localStorage.removeItem("sck_auth_session");
-      else localStorage.setItem("sck_auth_session",savedSession);
+      input.value = previousValue;
+      window.addProduct = originalAddProduct;
+      window.alert = originalAlert;
     }
   });
-  assert(noPhotoProductProbe.supported && noPhotoProductProbe.photoValueBeforeCall === "" &&
-         noPhotoProductProbe.sourceHasPhotoGuard && noPhotoProductProbe.productPostWrites === 0 &&
-         noPhotoProductProbe.requiredMessage,
-    name + ": Admin photo guard did not block a product POST: " + JSON.stringify(noPhotoProductProbe));
+  assert(productPhotoGuardProbe.supported && productPhotoGuardProbe.addHandlerCalls === 0 &&
+         productPhotoGuardProbe.requiredMessage,
+    name + ": Admin Add Product click bypassed the required-photo guard: " + JSON.stringify(productPhotoGuardProbe));
 
   assert(report.seo.description.length >= 60, name + ": SEO description is missing or too short");
   assert(report.seo.canonical === "https://divyanshutrivedi900-bot.github.io/smart-cheap-kart/" &&
