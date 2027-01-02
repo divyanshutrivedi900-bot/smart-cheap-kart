@@ -47,6 +47,9 @@
     set(".top",t.ticker);
     setAttr("#search","placeholder",t.search);setAttr("#search","aria-label",t.search);
     set("#sckSearchSubmit",t.searchBtn);
+    const headerCart=document.querySelector('header.head button[onclick="toggleCart()"]');
+    if(headerCart){const node=[...headerCart.childNodes].find(item=>item.nodeType===3&&item.textContent.trim());if(node)node.textContent="🛒 "+t.navCart+" ";}
+    set("#accountHeaderBtn",t.navAccount);
     set("#sckDeliveryEyebrow",t.deliver);set("#sckDeliveryText",/^PIN:/.test($("#sckDeliveryText")?.textContent||"")?$("#sckDeliveryText").textContent:t.choosePin);
     set("#sckDeliveryTitle",t.deliveryTitle);set("#sckDeliveryHelp",t.deliveryHelp);
     set("label[for='sckDeliveryPin']",t.pinLabel);set("#sckDeliverySave",t.savePin);set("#sckDeliveryCancel",t.cancel);
