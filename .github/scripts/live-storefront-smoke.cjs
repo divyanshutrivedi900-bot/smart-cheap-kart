@@ -141,6 +141,20 @@ async function inspectPage(page, name) {
     window.sckProductsLoadState === "error", null, { timeout: 60000 });
   await page.waitForTimeout(1800);
 
+  const localeContentProbe = await page.evaluate(() => {
+    const services = [...document.querySelectorAll("#sckHomeServiceStrip article")];
+    const checkoutHeadings = [...document.querySelectorAll("#sckCheckoutFormView h3")];
+    return {
+      services: services.length,
+      serviceLabelsPresent: services.every(card => Boolean(card.querySelector("b")?.textContent.trim()) &&
+        Boolean(card.querySelector("small")?.textContent.trim())),
+      checkoutHeadings: checkoutHeadings.length
+    };
+  });
+  assert(localeContentProbe.services === 3 && localeContentProbe.serviceLabelsPresent &&
+         localeContentProbe.checkoutHeadings === 2,
+    name + ": locale targets are not mounted as expected: " + JSON.stringify(localeContentProbe));
+
   const localeObserverProbe = await page.evaluate(async () => {
     const brandBefore = document.querySelector(".logo b")?.textContent?.trim() || "";
     const servicesBefore = [...document.querySelectorAll("#sckHomeServiceStrip article")].map(card => [
