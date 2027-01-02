@@ -210,6 +210,24 @@ async function inspectPage(page, name) {
   assert(productFetchCount <= 1,
     name + ": initial catalogue loaded more than once (" + productFetchCount + " product requests)");
 
+  const adminCounterProbe = await page.evaluate(() => {
+    const node = document.querySelector("#statOrders");
+    if (!node || typeof window.renderAdmin !== "function") return {supported:false};
+    const originalStat = node.textContent;
+    const originalOrders = window.eval("JSON.stringify(orders)");
+    try {
+      window.eval("orders = []; renderAdmin();");
+      node.textContent = "3";
+      window.renderAdmin();
+      return {supported:true,preservedSupabaseCount:node.textContent === "3"};
+    } finally {
+      node.textContent = originalStat;
+      window.eval("orders = " + originalOrders + "; renderAdmin();");
+    }
+  });
+  assert(adminCounterProbe.supported && adminCounterProbe.preservedSupabaseCount,
+    name + ": Admin render overwrote the Supabase Orders counter with local orders: " + JSON.stringify(adminCounterProbe));
+
   const deliveryProbe = await page.evaluate(() => {
     const previous = localStorage.getItem("sck_delivery_location");
     const button = document.querySelector("#sckDeliveryButton");
