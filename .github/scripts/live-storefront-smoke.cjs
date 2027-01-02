@@ -452,6 +452,7 @@ async function inspectPage(page, name) {
   const checkoutProbe = await page.evaluate(async () => {
     const previousSession = localStorage.getItem("sck_auth_session");
     const previousSavedCart = localStorage.getItem("sck_cart");
+    const previousSavedPin = localStorage.getItem("sck_delivery_location");
     const previousCart = JSON.parse(window.eval("JSON.stringify(cart)") || "{}");
     const previousAuthRequest = window.authRequest;
     try {
@@ -459,6 +460,7 @@ async function inspectPage(page, name) {
         access_token: "qa-only-not-a-real-token",
         user: { id: "00000000-0000-4000-8000-000000000001", email: "qa@example.invalid" }
       }));
+      localStorage.setItem("sck_delivery_location","226001");
       window.authRequest = async () => { throw new Error("QA-only profile prefill stub"); };
       window.eval("cart = {}; cart[products[0].id] = 1; updateCart();");
       await window.sckOpenCheckout();
@@ -468,8 +470,11 @@ async function inspectPage(page, name) {
         nameField: Boolean(document.querySelector("#sckCheckoutName")),
         phoneField: Boolean(document.querySelector("#sckCheckoutPhone")),
         addressField: Boolean(document.querySelector("#sckCheckoutAddress")),
+        pinField: Boolean(document.querySelector("#sckCheckoutPin")),
+        pinPrefilled: document.querySelector("#sckCheckoutPin")?.value === "226001",
         orderSummary: Boolean(document.querySelector("#sckCheckoutProducts")?.textContent.trim()),
-        cashOnDelivery: /Cash on Delivery/.test(dialog?.textContent || ""),
+        cashOnDelivery: Boolean(document.querySelector(".sck-checkout-payment")),
+        deliveryFeeDisclosure: /Delivery charges are not calculated automatically|डिलीवरी शुल्क अभी स्वचालित/.test(document.querySelector(".sck-checkout-note")?.textContent || ""),
         placeOrderButton: Boolean(document.querySelector("#sckCheckoutSubmit"))
       };
     } finally {
@@ -480,11 +485,14 @@ async function inspectPage(page, name) {
       else localStorage.setItem("sck_auth_session", previousSession);
       if (previousSavedCart === null) localStorage.removeItem("sck_cart");
       else localStorage.setItem("sck_cart", previousSavedCart);
+      if (previousSavedPin === null) localStorage.removeItem("sck_delivery_location");
+      else localStorage.setItem("sck_delivery_location", previousSavedPin);
     }
   });
   assert(checkoutProbe.opened && checkoutProbe.nameField && checkoutProbe.phoneField &&
-         checkoutProbe.addressField && checkoutProbe.orderSummary &&
-         checkoutProbe.cashOnDelivery && checkoutProbe.placeOrderButton,
+         checkoutProbe.addressField && checkoutProbe.pinField && checkoutProbe.pinPrefilled &&
+         checkoutProbe.orderSummary && checkoutProbe.cashOnDelivery &&
+         checkoutProbe.deliveryFeeDisclosure && checkoutProbe.placeOrderButton,
     name + ": checkout modal delivery fields, summary or COD controls failed: " + JSON.stringify(checkoutProbe));
 
   const brokenImages = report.images.filter(image => image.complete && image.naturalWidth === 0);
