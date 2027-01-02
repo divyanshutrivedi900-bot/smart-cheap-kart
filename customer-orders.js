@@ -67,7 +67,11 @@
         const shipmentStatus = Array.isArray(order.shipments) && order.shipments[0] ? order.shipments[0].shipment_status : null;
         const effectiveStatus = String(shipmentStatus || order.status || "pending").toLowerCase();
         const [label, step] = statusInfo(effectiveStatus);
-        const cancelled = ["cancelled","returned"].includes(String(order.status || "").toLowerCase());
+        const orderStatus = String(order.status || "pending").toLowerCase();
+        const awaitingStore = orderStatus === "pending";
+        const cancelled = ["cancelled","returned"].includes(orderStatus);
+        let accountLanguage = "hi";
+        try { accountLanguage = JSON.parse(localStorage.getItem("sck_preferences_v1") || "{}").language === "en" ? "en" : "hi"; } catch (_) {}
         const isRto = ["rto_initiated","rto_in_transit"].includes(effectiveStatus);
         const trackingSteps = isRto
           ? [{name:"Return started",done:true},{name:"Returning",done:effectiveStatus==="rto_in_transit"},{name:"Returned",done:false}]
@@ -90,6 +94,7 @@
               <strong>${money(order.total_amount)}</strong>
             </div>
             <div class="sck-order-status ${cancelled ? "is-cancelled" : ""}">${esc(label)}</div>
+            ${awaitingStore ? '<p class="sck-order-awaiting-store">' + (accountLanguage === "hi" ? 'आपका ऑर्डर मिल गया है। स्टोर डिस्पैच से पहले इसे कन्फर्म करेगा। आपको दोबारा कन्फर्म करने की जरूरत नहीं है।' : 'Your order has been received. The store will confirm it before dispatch. You do not need to confirm again.') + '</p>' : ''}
             ${cancelled ? "" : '<div class="sck-order-track ' + (isRto ? 'is-return' : '') + '">' + trackingSteps.map(item => '<div class="sck-track-step ' + (item.done ? 'is-done' : '') + '"><i></i><span>' + item.name + '</span></div>').join('') + '</div>'}
             ${itemText ? '<ul class="sck-order-items">' + itemText + '</ul>' : '<p class="sck-order-note">Item details unavailable for this order.</p>'}
             ${Array.isArray(order.shipments) && order.shipments.length ? '<section class="sck-shipment-box"><b>Delivery tracking</b>' + order.shipments.map(sh => '<div class="sck-shipment-meta">' + esc(sh.carrier || "Courier pending") + ' · ' + esc(sh.tracking_number || "Tracking ID pending") + (sh.estimated_delivery_at ? ' · Expected ' + esc(new Date(sh.estimated_delivery_at).toLocaleDateString("en-IN")) : '') + (String(sh.tracking_url||"").startsWith("https://") ? ' · <a href="' + esc(sh.tracking_url) + '" target="_blank" rel="noopener noreferrer">Track courier</a>' : '') + '</div>' + '<ol class="sck-shipment-events">' + (Array.isArray(sh.shipment_events) ? sh.shipment_events.slice().sort((a,b)=>new Date(b.occurred_at)-new Date(a.occurred_at)).map(ev=>'<li><b>'+esc(ev.title||ev.status)+'</b><small>'+esc(ev.location||"")+' · '+esc(ev.occurred_at?new Date(ev.occurred_at).toLocaleString("en-IN"):"")+'</small><span>'+esc(ev.description||"")+'</span></li>').join("") : "") + '</ol>').join("") + '</section>' : '<p class="sck-order-note">Courier tracking will appear after the shipment is created.</p>'}
@@ -127,6 +132,8 @@
     .sck-order-top>strong{white-space:nowrap;font-size:17px;color:#20243a}
     .sck-order-status{display:inline-block;margin-top:10px;padding:5px 10px;border-radius:20px;background:#eaf8ef;color:#087b43;font-size:11px;font-weight:800}
     .sck-order-status.is-cancelled{background:#fff0f0;color:#b52f3a}
+    .sck-order-awaiting-store{margin:9px 0 3px;padding:9px 10px;border:1px solid #f0dfb7;border-radius:10px;background:#fff9eb;color:#79591e;font-size:11px;line-height:1.5}
+    body.sck-dark-mode .sck-order-awaiting-store{background:#382f1d;border-color:#6a5530;color:#f0d9a5}
     .sck-order-track{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:3px;margin:14px 0 10px}
     .sck-order-track.is-return{grid-template-columns:repeat(3,minmax(0,1fr))}
     .sck-order-track.is-return .sck-track-step.is-done{color:#a34a16}
