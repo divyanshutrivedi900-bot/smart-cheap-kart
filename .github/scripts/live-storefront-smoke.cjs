@@ -474,7 +474,7 @@ async function inspectPage(page, name) {
         pinPrefilled: document.querySelector("#sckCheckoutPin")?.value === "226001",
         orderSummary: Boolean(document.querySelector("#sckCheckoutProducts")?.textContent.trim()),
         cashOnDelivery: Boolean(document.querySelector(".sck-checkout-payment")),
-        deliveryFeeDisclosure: /Delivery charges are not calculated automatically|डिलीवरी शुल्क अभी स्वचालित/.test(document.querySelector(".sck-checkout-note")?.textContent || ""),
+        deliveryFeeDisclosure: /Delivery charges are not calculated automatically|डिलीवरी शुल्क अभी अपने आप नहीं जुड़ता/.test(document.querySelector(".sck-checkout-note")?.textContent || ""),
         placeOrderButton: Boolean(document.querySelector("#sckCheckoutSubmit"))
       };
     } finally {
