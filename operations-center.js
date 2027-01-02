@@ -10,7 +10,24 @@ async function api(path,opts={}){
  if(typeof window.authRequest!=="function")throw Error("Secure session service abhi load nahi hui. Page refresh karein.");
  let body=opts.body??null;
  if(typeof body==="string"&&body){try{body=JSON.parse(body)}catch{throw Error("Secure request body valid JSON nahi hai.")}}
- return window.authRequest("/rest/v1/"+path,body,String(opts.method||"GET").toUpperCase(),s.access_token);
+ const method=String(opts.method||"GET").toUpperCase();
+ const customHeaders=opts.headers&&Object.keys(opts.headers).length>0;
+ if(!customHeaders)return window.authRequest("/rest/v1/"+path,body,method,s.access_token);
+ const send=token=>fetch(BASE+"/rest/v1/"+path,{
+  method,
+  headers:{apikey:KEY,Authorization:"Bearer "+token,"Content-Type":"application/json",...opts.headers},
+  ...(body===null?{}:{body:JSON.stringify(body)})
+ });
+ let response=await send(s.access_token);
+ if(response.status===401&&window.sckSupabase?.auth?.refreshSession){
+  const refreshed=await window.sckSupabase.auth.refreshSession();
+  if(refreshed.error||!refreshed.data?.session?.access_token)throw new Error("Session refresh failed. "+(refreshed.error?.message||"Please login again."));
+  response=await send(refreshed.data.session.access_token);
+ }
+ const raw=await response.text();let data;
+ try{data=raw?JSON.parse(raw):null}catch{data=raw}
+ if(!response.ok)throw Error(data?.message||data?.hint||data?.details||"Request failed "+response.status);
+ return data;
 }
 async function publicApi(path){
  const response=await fetch(BASE+"/rest/v1/"+path,{method:"GET",headers:{apikey:KEY,Authorization:"Bearer "+KEY,Accept:"application/json"}});
