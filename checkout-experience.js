@@ -58,7 +58,7 @@
         '<label class="sck-checkout-field">6-digit PIN code<input id="sckCheckoutPin" name="postalCode" type="text" inputmode="numeric" autocomplete="postal-code" maxlength="6" pattern="[1-9][0-9]{5}" required placeholder="e.g. 226001"></label></div>' +
         '<h3 style="margin:8px 0 10px;font-size:14px">Order summary</h3><div id="sckCheckoutProducts" class="sck-checkout-products"></div>' +
         '<div class="sck-checkout-payment"><span class="sck-checkout-payment-icon">💵</span><span><b>Cash on Delivery</b><small>Pay when your order is delivered</small></span></div>' +
-        '<p class="sck-checkout-note">Final product prices and available stock are checked securely by the store database when you place the order. This checkout currently supports Cash on Delivery only; online payment is not enabled yet.</p>' +
+        '<p class="sck-checkout-note">Product prices and stock are checked by the store database. Delivery charges are not calculated automatically yet; confirm delivery availability and charges with the store before ordering. Cash on Delivery only; online payment is not enabled.</p>' +
         '<div id="sckCheckoutError" class="sck-checkout-error" role="alert"></div><button id="sckCheckoutSubmit" class="sck-checkout-submit" type="submit">Place order · Cash on Delivery</button></form></div>' +
         '<div id="sckCheckoutSuccessView" hidden></div></div></section>';
     document.body.appendChild(overlay);
@@ -86,7 +86,7 @@
     });
     const estimate=items.reduce((sum,item)=>sum+Number(item.product.price)*item.quantity,0);
     const total=document.createElement("div"); total.className="sck-checkout-total";
-    const label=document.createElement("span"); label.textContent="Estimated total";
+    const label=document.createElement("span"); label.textContent="Product subtotal (delivery not included)";
     const value=document.createElement("span"); value.textContent=money(estimate);
     total.append(label,value); root.appendChild(total);
   }
