@@ -76,7 +76,10 @@ async function inspectPage(page, name) {
         sendOtpButton: $("#sckAcSendPhoneOtp") !== null,
         verifyOtpButton: $("#sckAcVerifyPhoneOtp") !== null,
         emailLogin: $("#sckAcLogin") !== null,
-        emailSignup: $("#sckAcSignup") !== null
+        emailSignup: $("#sckAcSignup") !== null,
+        linkGoogle: $("#sckAcLinkGoogle") !== null,
+        linkPhoneSend: $("#sckAcLinkPhoneSend") !== null,
+        linkPhoneVerify: $("#sckAcLinkPhoneVerify") !== null
       },
       checkoutExperience: typeof window.sckOpenCheckout === "function",
       productCards: cards.length,
@@ -130,8 +133,11 @@ async function inspectPage(page, name) {
          report.authControls.sendOtpButton &&
          report.authControls.verifyOtpButton &&
          report.authControls.emailLogin &&
-         report.authControls.emailSignup,
-    name + ": Google, mobile OTP or email login controls are missing");
+         report.authControls.emailSignup &&
+         report.authControls.linkGoogle &&
+         report.authControls.linkPhoneSend &&
+         report.authControls.linkPhoneVerify,
+    name + ": Google, mobile OTP, email login or same-account identity-link controls are missing");
   assert(report.checkoutExperience, name + ": secure checkout experience did not load");
   assert(report.productCards > 0, name + ": no real product cards rendered");
   assert(report.legacyControls.oldFilterToolbar === false &&
