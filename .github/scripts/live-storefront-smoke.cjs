@@ -98,6 +98,19 @@ async function inspectPage(page, name) {
     throw new Error(name + ": DOMContentLoaded timeout; diagnostics saved to artifact");
   }
 
+  const splashInitialProbe = await page.evaluate(() => {
+    const splash = document.querySelector("#sckSplash");
+    const brand = splash?.querySelector(".sck-splash-mark");
+    return {
+      present:Boolean(splash),
+      visible:Boolean(splash && getComputedStyle(splash).display !== "none" &&
+        getComputedStyle(splash).visibility !== "hidden" && Number(getComputedStyle(splash).opacity) > 0),
+      branded:Boolean(brand && brand.textContent.trim() === "SCK")
+    };
+  });
+  assert(splashInitialProbe.present && splashInitialProbe.visible && splashInitialProbe.branded,
+    name + ": branded startup splash did not render: " + JSON.stringify(splashInitialProbe));
+
   const assetBase = base.endsWith("/") ? base : base + "/";
   const [robotsResponse, sitemapResponse, faviconResponse, missingPageResponse, privacyResponse, deletionResponse] = await Promise.all([
     page.request.get(new URL("robots.txt", assetBase).toString()),
@@ -386,6 +399,29 @@ async function inspectPage(page, name) {
       cssBottomSpace: getComputedStyle(document.documentElement).getPropertyValue("--sck-bottom-content-space").trim()
     };
   });
+
+  await page.evaluate(() => window.sckNavigate?.("offers"));
+  await page.waitForFunction(() => document.querySelector("#sckViewOffers")?.classList.contains("is-active"), null, {timeout:8000});
+  await page.waitForTimeout(4700);
+  await page.evaluate(() => window.sckEnsureStorefrontVisible?.());
+  const routeStabilityProbe = await page.evaluate(() => ({
+    offersActive: Boolean(document.querySelector("#sckViewOffers")?.classList.contains("is-active")),
+    homeActive: Boolean(document.querySelector("#sckViewHome")?.classList.contains("is-active")),
+    cartNavigationPresent: Boolean(document.querySelector("#sckMainBottomBar button[data-tab='cart']")),
+    accountNavigationPresent: Boolean(document.querySelector("#sckMainBottomBar button[data-tab='account']"))
+  }));
+  assert(routeStabilityProbe.offersActive && !routeStabilityProbe.homeActive &&
+         routeStabilityProbe.cartNavigationPresent && routeStabilityProbe.accountNavigationPresent,
+    name + ": emergency loading fallback switched away from the selected page: " + JSON.stringify(routeStabilityProbe));
+
+  await page.evaluate(() => window.sckNavigate?.("cart"));
+  await page.waitForFunction(() => document.querySelector("#sckViewCart")?.classList.contains("is-active"), null, {timeout:8000});
+  const cartRouteProbe = await page.evaluate(() => ({
+    cartActive: Boolean(document.querySelector("#sckViewCart")?.classList.contains("is-active")),
+    homeActive: Boolean(document.querySelector("#sckViewHome")?.classList.contains("is-active"))
+  }));
+  assert(cartRouteProbe.cartActive && !cartRouteProbe.homeActive,
+    name + ": Cart tab did not open independently: " + JSON.stringify(cartRouteProbe));
 
   await page.evaluate(() => window.sckNavigate?.("account"));
   await page.waitForFunction(() => {

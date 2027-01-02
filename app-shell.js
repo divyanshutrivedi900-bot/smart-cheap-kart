@@ -153,7 +153,7 @@
       window.setTimeout(() => splash.remove(), 380);
     };
     // Initial HTML splash is visible before the storefront; never inject a late overlay.
-    window.setTimeout(dismiss, 720);
+    window.setTimeout(dismiss, 1400);
   }
 
   function buildBottomBar() {
