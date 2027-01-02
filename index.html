@@ -282,6 +282,25 @@ async function sckSendLinkPhoneOtp(){
   }catch(e){if(status)status.textContent="Phone link nahi hua: "+authErrorText(e);}
   finally{if(button){button.disabled=false;button.textContent="Send verification OTP";}}
 }
+async function sckRefreshLinkedIdentityStatus(){
+  const node=document.getElementById("sckAcLinkedMethods");
+  if(!node||!sckSupabase)return;
+  try{
+    const {data,error}=await sckSupabase.auth.getUserIdentities();
+    if(error)throw error;
+    const identities=Array.isArray(data?.identities)?data.identities:[];
+    const names=[...new Set(identities.map(identity=>{
+      const provider=String(identity.provider||"").toLowerCase();
+      if(provider==="google")return "Google";
+      if(provider==="phone")return "Mobile OTP";
+      if(provider==="email")return "Email + password";
+      return provider?provider.charAt(0).toUpperCase()+provider.slice(1):"Other";
+    }))];
+    node.textContent=names.length?"Linked sign-in methods: "+names.join(" · "):"No sign-in methods were returned for this session.";
+  }catch(_){
+    node.textContent="Linked sign-in methods are temporarily unavailable.";
+  }
+}
 async function sckVerifyLinkPhoneOtp(){
   if(!sckSupabase){authMessage("Secure login library load nahi hui. Page refresh karein.");return;}
   const input=document.getElementById("sckAcLinkPhoneNumber");
