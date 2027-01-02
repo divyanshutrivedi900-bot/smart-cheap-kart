@@ -79,7 +79,13 @@
     }
   }
   async function updateProductGallery(id) {
-    const s = getSession();
+    let s = getSession();
+    if (window.sckSupabase?.auth?.getSession) {
+      try {
+        const current = await window.sckSupabase.auth.getSession();
+        if (!current.error && current.data?.session?.access_token) s = current.data.session;
+      } catch (_) {}
+    }
     if (!s?.access_token || !s?.user?.id) {
       alert("Admin session expire ho gaya. Dobara login karein.");
       return;
@@ -115,16 +121,27 @@
         if (existing.length + files.length > 12) throw new Error("A product gallery can contain up to 12 images.");
         const extByType = {"image/jpeg":"jpg","image/png":"png","image/webp":"webp","image/avif":"avif"};
         const uploaded = [];
+        const uploadedPaths = [];
         for (const file of files) {
           const key = (window.crypto?.randomUUID?.() || (Date.now()+"-"+Math.random().toString(36).slice(2)));
           const path = "products/"+id+"/"+key+"."+extByType[file.type];
-          const response = await fetch(SUPABASE_URL+"/storage/v1/object/product-images/"+path.split("/").map(encodeURIComponent).join("/"),{
+          const endpoint = SUPABASE_URL+"/storage/v1/object/product-images/"+path.split("/").map(encodeURIComponent).join("/");
+          const send = token => fetch(endpoint,{
             method:"POST",
-            headers:{apikey:SUPABASE_KEY,Authorization:"Bearer "+s.access_token,"Content-Type":file.type,"x-upsert":"false"},
+            headers:{apikey:SUPABASE_KEY,Authorization:"Bearer "+token,"Content-Type":file.type,"x-upsert":"false"},
             body:file
           });
+          let response = await send(s.access_token);
+          if(response.status===401 && window.sckSupabase?.auth?.refreshSession) {
+            const refreshed = await window.sckSupabase.auth.refreshSession();
+            if(!refreshed.error && refreshed.data?.session?.access_token) {
+              s = refreshed.data.session;
+              response = await send(s.access_token);
+            }
+          }
           const data = await response.json().catch(()=>({}));
           if(!response.ok) throw new Error(data.message||data.error||"Gallery upload failed ("+response.status+")");
+          uploadedPaths.push(path);
           uploaded.push(SUPABASE_URL+"/storage/v1/object/public/product-images/"+path);
         }
         const combined = [...new Set([...existing,...uploaded])];
@@ -132,7 +149,18 @@
         await loadInventoryProducts();
         alert(uploaded.length+" gallery photo(s) saved. Product detail page will show them.");
       } catch(error) {
-        alert("Gallery update failed: "+(error.message||"Unknown error")+". Agar upload ho gaya lekin save fail hua, unused Storage image reh sakti hai.");
+        let cleanupSession = s;
+        try {
+          const current = await window.sckSupabase?.auth?.getSession?.();
+          if(current?.data?.session?.access_token) cleanupSession = current.data.session;
+        } catch (_) {}
+        const cleanup = (uploadedPaths||[]).map(path =>
+          fetch(SUPABASE_URL+"/storage/v1/object/product-images/"+path.split("/").map(encodeURIComponent).join("/"),{
+            method:"DELETE",headers:{apikey:SUPABASE_KEY,Authorization:"Bearer "+cleanupSession.access_token}
+          }).catch(()=>{})
+        );
+        await Promise.all(cleanup);
+        alert("Gallery update failed: "+(error.message||"Unknown error")+". Uploaded files ka cleanup attempt kiya gaya.");
       }
     };
     input.click();
