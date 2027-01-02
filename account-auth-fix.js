@@ -13,6 +13,7 @@
     } catch (_) { return null; }
   };
   function clearBrokenSession(message) {
+    try { window.sckSupabase?.auth?.signOut({scope:"local"}).catch(() => {}); } catch (_) {}
     try { localStorage.removeItem("sck_auth_session"); } catch (_) {}
     try { window.refreshAuthUI?.(); } catch (_) {}
     document.dispatchEvent(new CustomEvent("sck:session-cleared", {detail:{message:message || "Login session expire ho gaya. Dobara login karein."}}));
@@ -94,7 +95,7 @@
   function updateAccountCard() {
     const session = readSession();
     if ($("sckProfileGreeting")) {
-      const email = session?.user?.email || "";
+      const email = session?.user?.email || session?.user?.phone || "";
       const display = email ? (email.split("@")[0] || "Customer") : "Welcome";
       $("sckProfileGreeting").textContent = session ? "Hey, " + display : "Welcome to Smart Cheap Kart";
       $("sckProfileEmail").textContent = session ? email : "Login karein aur apna account manage karein.";
@@ -162,7 +163,7 @@
         try { return await prior(path, body, method, token); }
         catch (error) {
           const message = String(error?.message || error);
-          const isSessionExpired = /login session expire ho gaya|session refresh response invalid|invalid refresh token|refresh token.*(expired|invalid|not found)|\\b401\\b|unauthorized|jwt expired|invalid claim/i.test(message);
+          const isSessionExpired = /login session expire ho gaya|session refresh response invalid|invalid refresh token|refresh token.*(expired|invalid|not found)|\b401\b|unauthorized|bad_jwt|invalid jwt|jwt expired|invalid claim/i.test(message);
           const authPasswordAttempt = String(path || "").includes("/auth/v1/token?grant_type=password");
           if (isSessionExpired && !authPasswordAttempt) clearBrokenSession(message);
           throw error;
