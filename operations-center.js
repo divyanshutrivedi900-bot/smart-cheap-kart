@@ -30,7 +30,7 @@ async function api(path,opts={}){
  return data;
 }
 async function publicApi(path){
- const response=await fetch(BASE+"/rest/v1/"+path,{method:"GET",headers:{apikey:KEY,Authorization:"Bearer "+KEY,Accept:"application/json"}});
+ const response=await fetch(BASE+"/rest/v1/"+path,{method:"GET",headers:{apikey:KEY,Accept:"application/json"}});
  const raw=await response.text();let data;
  try{data=raw?JSON.parse(raw):null}catch{data=raw}
  if(!response.ok)throw Error(data?.message||data?.hint||data?.details||"Public request failed "+response.status);
