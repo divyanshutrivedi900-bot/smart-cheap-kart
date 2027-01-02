@@ -199,6 +199,8 @@ async function inspectPage(page, name) {
   const brokenImages = report.images.filter(image => image.complete && image.naturalWidth === 0);
   assert(brokenImages.length === 0, name + ": product image(s) failed to load: " + JSON.stringify(brokenImages));
   assert(pageErrors.length === 0, name + ": JavaScript runtime errors: " + pageErrors.join(" | "));
+  assert(!consoleErrors.some(error => /Content Security Policy|violates the following/i.test(error)),
+    name + ": browser CSP blocked a resource: " + consoleErrors.filter(error => /Content Security Policy|violates the following/i.test(error)).join(" | "));
   assert(assetFailures.length === 0, name + ": failed first-party JS/CSS assets: " + JSON.stringify(assetFailures));
 
   const output = {
