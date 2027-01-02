@@ -243,11 +243,13 @@
     enhanceSearch();
     mount();
     bindActions();
+    // Apply the visitor's saved language after Home components have mounted.
+    window.sckApplyPreferences?.();
     const currentRender = window.renderProducts;
     if (typeof currentRender === "function" && !currentRender.__sckDiscoveryWrapped) {
       const wrapped = function(...args) {
         const result = currentRender.apply(this, args);
-        window.requestAnimationFrame(() => { mount(); bindActions(); });
+        window.requestAnimationFrame(() => { mount(); bindActions(); window.sckApplyPreferences?.(); });
         return result;
       };
       wrapped.__sckDiscoveryWrapped = true;
@@ -259,7 +261,7 @@
       observer.observe(productList, {childList:true,subtree:true});
     }
     window.addEventListener("sck:page-changed", (event) => {
-      if (event.detail?.page === "home") { mount(); bindActions(); }
+      if (event.detail?.page === "home") { mount(); bindActions(); window.sckApplyPreferences?.(); }
     });
     window.addEventListener("focus", () => { mount(); bindActions(); });
   }
