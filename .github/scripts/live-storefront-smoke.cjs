@@ -36,7 +36,7 @@ async function inspectPage(page, name) {
       navigationTrace.push({event:"requestfinished",url:request.url(),resourceType:request.resourceType()});
     }
   });
-  page.on("pageerror", error => pageErrors.push(error.message));
+  page.on("pageerror", error => pageErrors.push(error.stack || error.message));
   page.on("console", message => {
     if (message.type() === "error") consoleErrors.push(message.text());
   });
@@ -140,6 +140,25 @@ async function inspectPage(page, name) {
     window.sckProductsLoadState === "ready" ||
     window.sckProductsLoadState === "error", null, { timeout: 60000 });
   await page.waitForTimeout(1800);
+
+  const localeObserverProbe = await page.evaluate(async () => {
+    const brandBefore = document.querySelector(".logo b")?.textContent?.trim() || "";
+    const servicesBefore = [...document.querySelectorAll("#sckHomeServiceStrip article")].map(card => [
+      card.querySelector("b")?.textContent?.trim() || "",
+      card.querySelector("small")?.textContent?.trim() || ""
+    ]);
+    await new Promise(resolve => setTimeout(resolve, 350));
+    const brandAfter = document.querySelector(".logo b")?.textContent?.trim() || "";
+    const servicesAfter = [...document.querySelectorAll("#sckHomeServiceStrip article")].map(card => [
+      card.querySelector("b")?.textContent?.trim() || "",
+      card.querySelector("small")?.textContent?.trim() || ""
+    ]);
+    return {brandBefore,brandAfter,servicesBefore,servicesAfter};
+  });
+  assert(localeObserverProbe.brandBefore === "CHEAP" &&
+         localeObserverProbe.brandAfter === "CHEAP" &&
+         JSON.stringify(localeObserverProbe.servicesBefore) === JSON.stringify(localeObserverProbe.servicesAfter),
+    name + ": locale MutationObserver kept changing unrelated storefront text: " + JSON.stringify(localeObserverProbe));
 
   const deliveryProbe = await page.evaluate(() => {
     const previous = localStorage.getItem("sck_delivery_location");
@@ -400,7 +419,7 @@ async function inspectPage(page, name) {
     };
   });
 
-  await page.evaluate(() => window.sckNavigate?.("offers"));
+  await page.locator("#sckMainBottomBar button[data-tab='offers']").click();
   await page.waitForFunction(() => document.querySelector("#sckViewOffers")?.classList.contains("is-active"), null, {timeout:8000});
   await page.waitForTimeout(4700);
   await page.evaluate(() => window.sckEnsureStorefrontVisible?.());
@@ -421,7 +440,7 @@ async function inspectPage(page, name) {
          routeStabilityProbe.desktopNavVisible && routeStabilityProbe.desktopAccountButtonVisible,
     name + ": emergency loading fallback switched away from the selected page: " + JSON.stringify(routeStabilityProbe));
 
-  await page.evaluate(() => window.sckNavigate?.("cart"));
+  await page.locator("#sckMainBottomBar button[data-tab='cart']").click();
   await page.waitForFunction(() => document.querySelector("#sckViewCart")?.classList.contains("is-active"), null, {timeout:8000});
   const cartRouteProbe = await page.evaluate(() => ({
     cartActive: Boolean(document.querySelector("#sckViewCart")?.classList.contains("is-active")),
@@ -430,7 +449,7 @@ async function inspectPage(page, name) {
   assert(cartRouteProbe.cartActive && !cartRouteProbe.homeActive,
     name + ": Cart tab did not open independently: " + JSON.stringify(cartRouteProbe));
 
-  await page.evaluate(() => window.sckNavigate?.("account"));
+  await page.locator("#sckMainBottomBar button[data-tab='account']").click();
   await page.waitForFunction(() => {
     const view = document.querySelector("#sckViewAccount");
     const control = document.querySelector("#sckPrefLanguage");
@@ -512,7 +531,7 @@ async function inspectPage(page, name) {
   await page.locator("#sckPrefTheme").selectOption("system");
   await page.locator("#sckPrefTextSize").selectOption("normal");
   await page.locator("#sckPrefLanguage").selectOption("hi");
-  await page.evaluate(() => window.sckNavigate?.("home"));
+  await page.locator("#sckMainBottomBar button[data-tab='home']").click();
   await page.waitForTimeout(300);
 
   const operationsSource = fs.readFileSync(path.join(process.cwd(),"operations-center.js"),"utf8");
