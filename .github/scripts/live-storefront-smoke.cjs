@@ -167,7 +167,7 @@ async function inspectPage(page, name) {
   await page.evaluate(() => {
     const input = document.querySelector("#sckBulkProductCsvFile");
     if (!input) return;
-    const csv = 'name,category,price,old_price,description,image_url,stock\\n"QA CSV Speaker",Electronics,249,399,"portable, wireless",,8';
+    const csv = 'name,category,price,old_price,description,image_url,stock\n"QA CSV Speaker",Electronics,249,399,"portable, wireless",,8';
     const file = new File([csv], "qa-products.csv", {type:"text/csv"});
     Object.defineProperty(input, "files", {configurable:true, value:[file]});
     input.dispatchEvent(new Event("change", {bubbles:true}));
