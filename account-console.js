@@ -128,7 +128,7 @@
             <div><h3 id="sckAcDeletionHeading">Privacy & data controls</h3><p id="sckAcDeletionCopy">Request deletion of your account and associated personal data.</p></div>
             <span class="sck-ac-icon" aria-hidden="true">🗑️</span>
           </div>
-          <a id="sckAcDeleteAccountLink" class="sck-ac-secondary sck-ac-full" href="./account-deletion.html" style="display:flex;align-items:center;justify-content:center;text-decoration:none">Request account deletion</a>
+          <a id="sckAcDeleteAccountLink" class="sck-ac-secondary sck-ac-full" href="./account-deletion.html" style="display:flex;align-items:center;justify-content:center;text-decoration:none">Request account deletion</a>\n          <a class="sck-ac-secondary sck-ac-full" href="./privacy-policy.html" style="display:flex;align-items:center;justify-content:center;text-decoration:none;margin-top:8px">Privacy Policy</a>
           <p id="sckAcDeletionSafety" class="sck-ac-muted">Never share your password, OTP or payment PIN with support.</p>
         </section>
       </section>
