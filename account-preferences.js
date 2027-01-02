@@ -5,12 +5,14 @@
   window.SCK_PHONE_OTP_AVAILABLE = PHONE_OTP_CONFIGURED;
   const STORAGE_KEY = "sck_preferences_v1";
   const defaults = {language:"hi", theme:"system", textSize:"normal"};
+  const supportedLanguages = ["hi","en","bn","te","mr","ta","ur","gu","kn","ml","or","pa"];
+  const speechLocales = {hi:"hi-IN",en:"en-IN",bn:"bn-IN",te:"te-IN",mr:"mr-IN",ta:"ta-IN",ur:"ur-IN",gu:"gu-IN",kn:"kn-IN",ml:"ml-IN",or:"or-IN",pa:"pa-IN"};
 
   function readPreferences() {
     try {
       const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}");
       return {
-        language: saved.language === "en" ? "en" : "hi",
+        language: supportedLanguages.includes(saved.language) ? saved.language : "hi",
         theme: ["light","dark","system"].includes(saved.theme) ? saved.theme : "system",
         textSize: saved.textSize === "large" ? "large" : "normal"
       };
@@ -44,7 +46,8 @@
   }
   function translateAccount() {
     const hi = preferences.language === "hi";
-    document.documentElement.lang = hi ? "hi" : "en";
+    const english = preferences.language === "en";
+    document.documentElement.lang = ({hi:"hi",en:"en",bn:"bn",te:"te",mr:"mr",ta:"ta",ur:"ur",gu:"gu",kn:"kn",ml:"ml",or:"or",pa:"pa"})[preferences.language] || "hi";
     const t = (english, hindi) => hi ? hindi : english;
     const text = (id, english, hindi) => { if ($(id)) $(id).textContent = t(english,hindi); };
     const htmlText = (selector, english, hindi) => {
@@ -274,9 +277,9 @@
       .filter(node => !node.closest("[hidden]") && node.getClientRects().length)
       .map(node => node.textContent.trim()).filter(Boolean);
     const utterance = new window.SpeechSynthesisUtterance(visibleText.join(". "));
-    utterance.lang = preferences.language === "hi" ? "hi-IN" : "en-IN";
+    utterance.lang = speechLocales[preferences.language] || "hi-IN";
     const voices = window.speechSynthesis.getVoices();
-    const voice = voices.find(item => item.lang.toLowerCase().startsWith(preferences.language === "hi" ? "hi" : "en"));
+    const voice = voices.find(item => item.lang.toLowerCase().startsWith(preferences.language));
     if (voice) utterance.voice = voice;
     utterance.onend = () => {
       if (status) { status.textContent = preferences.language === "hi" ? "पढ़कर सुनाना पूरा हुआ।" : "Read-aloud finished."; status.dataset.userMessage = "1"; }
@@ -333,7 +336,9 @@
     section.innerHTML =
       '<div class="sck-ac-section-head"><div><h3 id="sckPrefHeading">Preferences & accessibility</h3><p id="sckPrefDescription">Choose your language, appearance, text size and voice.</p></div><span class="sck-ac-icon" aria-hidden="true">⚙️</span></div>' +
       '<div class="sck-pref-grid">' +
-      '<label class="sck-ac-field" for="sckPrefLanguage"><span id="sckPrefLanguageLabel">Account language</span><select id="sckPrefLanguage"><option value="hi">हिन्दी</option><option value="en">English</option></select></label>' +
+      '<label class="sck-ac-field" for="sckPrefLanguage"><span id="sckPrefLanguageLabel">Store language</span><select id="sckPrefLanguage">' +
+        '<option value="hi">हिन्दी</option><option value="en">English</option><option value="bn">বাংলা</option><option value="te">తెలుగు</option><option value="mr">मराठी</option><option value="ta">தமிழ்</option><option value="ur">اردو</option><option value="gu">ગુજરાતી</option><option value="kn">ಕನ್ನಡ</option><option value="ml">മലയാളം</option><option value="or">ଓଡ଼ିଆ</option><option value="pa">ਪੰਜਾਬੀ</option>' +
+      '</select></label>' +
       '<label class="sck-ac-field" for="sckPrefTheme"><span id="sckPrefThemeLabel">Appearance</span><select id="sckPrefTheme"><option value="system">Device setting</option><option value="light">Light</option><option value="dark">Dark</option></select></label>' +
       '<label class="sck-ac-field" for="sckPrefTextSize"><span id="sckPrefTextLabel">Text size</span><select id="sckPrefTextSize"><option value="normal">Normal</option><option value="large">Large</option></select></label>' +
       '</div><div class="sck-pref-voice"><button type="button" class="sck-ac-primary" id="sckPrefReadAloud">🔊 Read account aloud</button><button type="button" class="sck-ac-secondary" id="sckPrefStopVoice">Stop voice</button></div>' +
@@ -342,8 +347,9 @@
       '<p id="sckPrefStatus" class="sck-ac-muted" role="status" aria-live="polite">Preferences are saved on this device.</p>';
     member.insertAdjacentElement("beforebegin",section);
     $("sckPrefLanguage").addEventListener("change",() => {
-      preferences.language = $("sckPrefLanguage").value === "en" ? "en" : "hi";
+      preferences.language = supportedLanguages.includes($("sckPrefLanguage").value) ? $("sckPrefLanguage").value : "hi";
       savePreferences(); translateAccount(); disableUnavailablePhoneAuth();
+      document.dispatchEvent(new CustomEvent("sck:language-changed",{detail:{language:preferences.language}}));
     });
     $("sckPrefTheme").addEventListener("change",() => {
       preferences.theme = $("sckPrefTheme").value; savePreferences(); applyTheme();
@@ -378,7 +384,10 @@
     };
     tryMount();
   }
-  window.sckApplyPreferences = () => { applyTheme(); translateAccount(); };
+  window.sckApplyPreferences = () => {
+    applyTheme(); translateAccount();
+    document.dispatchEvent(new CustomEvent("sck:language-changed",{detail:{language:preferences.language}}));
+  };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded",init,{once:true});
   else init();
 })();
