@@ -183,6 +183,104 @@ async function inspectPage(page, name) {
   });
   assert(campaignProbe.ok, name + ": public active-campaign query failed: " + JSON.stringify(campaignProbe));
 
+  const authRefreshProbe = await page.evaluate(async () => {
+    const auth = window.sckSupabase?.auth;
+    if (!auth || typeof auth.getSession !== "function" ||
+        typeof auth.refreshSession !== "function" ||
+        typeof window.authRequest !== "function") return { supported:false };
+    const originalGetSession = Object.getOwnPropertyDescriptor(auth,"getSession");
+    const originalRefreshSession = Object.getOwnPropertyDescriptor(auth,"refreshSession");
+    const originalFetch = window.fetch;
+    const authorizationHeaders = [];
+    let requestCount = 0;
+    Object.defineProperty(auth,"getSession",{configurable:true,value:async()=>({
+      data:{session:{access_token:"qa-fresh-session-token"}},error:null
+    })});
+    Object.defineProperty(auth,"refreshSession",{configurable:true,value:async()=>({
+      data:{session:{access_token:"qa-refreshed-session-token"}},error:null
+    })});
+    window.fetch = async (input,init) => {
+      const url = typeof input === "string" ? input : input?.url || "";
+      if (url.includes("/rest/v1/__sck_auth_refresh_qa__")) {
+        authorizationHeaders.push(init?.headers?.Authorization || init?.headers?.authorization || "");
+        requestCount += 1;
+        return requestCount === 1
+          ? new Response(JSON.stringify({message:"JWT expired"}),{status:401,headers:{"Content-Type":"application/json"}})
+          : new Response("[]",{status:200,headers:{"Content-Type":"application/json"}});
+      }
+      return originalFetch(input,init);
+    };
+    try {
+      const rows = await window.authRequest("/rest/v1/__sck_auth_refresh_qa__",null,"GET","qa-stale-session-token");
+      return {supported:true,ok:Array.isArray(rows),requestCount,authorizationHeaders};
+    } catch(error) {
+      return {supported:true,ok:false,requestCount,authorizationHeaders,error:error?.message||String(error)};
+    } finally {
+      window.fetch = originalFetch;
+      if (originalGetSession) Object.defineProperty(auth,"getSession",originalGetSession);
+      else delete auth.getSession;
+      if (originalRefreshSession) Object.defineProperty(auth,"refreshSession",originalRefreshSession);
+      else delete auth.refreshSession;
+    }
+  });
+  assert(authRefreshProbe.supported && authRefreshProbe.ok &&
+         authRefreshProbe.requestCount === 2 &&
+         authRefreshProbe.authorizationHeaders[0] === "Bearer qa-fresh-session-token" &&
+         authRefreshProbe.authorizationHeaders[1] === "Bearer qa-refreshed-session-token",
+    name + ": authRequest did not refresh and retry an expired access token: " + JSON.stringify(authRefreshProbe));
+
+  const authDenialProbe = await page.evaluate(async () => {
+    const auth = window.sckSupabase?.auth;
+    if (!auth || typeof auth.getSession !== "function" ||
+        typeof auth.refreshSession !== "function" ||
+        typeof window.authRequest !== "function") return { supported:false };
+    const originalGetSession = Object.getOwnPropertyDescriptor(auth,"getSession");
+    const originalRefreshSession = Object.getOwnPropertyDescriptor(auth,"refreshSession");
+    const originalFetch = window.fetch;
+    const originalStoredSession = localStorage.getItem("sck_auth_session");
+    const markerSession = JSON.stringify({
+      access_token:"qa-marker-access-token",
+      refresh_token:"qa-marker-refresh-token",
+      user:{id:"00000000-0000-0000-0000-000000000001"}
+    });
+    localStorage.setItem("sck_auth_session",markerSession);
+    let requestCount = 0;
+    Object.defineProperty(auth,"getSession",{configurable:true,value:async()=>({
+      data:{session:{access_token:"qa-fresh-session-token"}},error:null
+    })});
+    Object.defineProperty(auth,"refreshSession",{configurable:true,value:async()=>({
+      data:{session:{access_token:"qa-refreshed-session-token"}},error:null
+    })});
+    window.fetch = async (input,init) => {
+      const url = typeof input === "string" ? input : input?.url || "";
+      if (url.includes("/rest/v1/__sck_auth_denial_qa__")) {
+        requestCount += 1;
+        return new Response(JSON.stringify({message:"Insufficient privilege to access this resource"}),{
+          status:401,headers:{"Content-Type":"application/json"}
+        });
+      }
+      return originalFetch(input,init);
+    };
+    let errorMessage = "";
+    try {
+      await window.authRequest("/rest/v1/__sck_auth_denial_qa__",null,"GET","qa-stale-session-token");
+    } catch(error) {
+      errorMessage = error?.message || String(error);
+    }
+    const sessionPreserved = localStorage.getItem("sck_auth_session") === markerSession;
+    window.fetch = originalFetch;
+    if (originalGetSession) Object.defineProperty(auth,"getSession",originalGetSession);
+    else delete auth.getSession;
+    if (originalRefreshSession) Object.defineProperty(auth,"refreshSession",originalRefreshSession);
+    else delete auth.refreshSession;
+    if (originalStoredSession === null) localStorage.removeItem("sck_auth_session");
+    else localStorage.setItem("sck_auth_session",originalStoredSession);
+    return {supported:true,requestCount,sessionPreserved,errorMessage};
+  });
+  assert(authDenialProbe.supported && authDenialProbe.requestCount === 2 &&
+         authDenialProbe.sessionPreserved,
+    name + ": a generic authorization 401 cleared the signed-in session: " + JSON.stringify(authDenialProbe));
+
   const report = await page.evaluate(() => {
     const $ = selector => document.querySelector(selector);
     const $$ = selector => [...document.querySelectorAll(selector)];

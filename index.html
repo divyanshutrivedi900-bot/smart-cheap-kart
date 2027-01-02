@@ -3,7 +3,7 @@
 <title>Smart Cheap Kart | Smart Shopping, Better Savings</title>
 <meta name="description" content="Smart Cheap Kart पर उपलब्ध electronics और shopping products देखें। Product details, stock availability और Cash on Delivery checkout का अनुभव लें।">
 <meta name="application-name" content="Smart Cheap Kart">
-<meta name="sck-build-marker" content="sck-2027-01-02-deep-dive-qa-01">
+<meta name="sck-build-marker" content="sck-2027-01-02-auth-refresh-01">
 <meta name="theme-color" content="#171b35">
 <meta name="color-scheme" content="light">
 <link rel="canonical" href="https://divyanshutrivedi900-bot.github.io/smart-cheap-kart/">
@@ -194,10 +194,47 @@ function authErrorText(error){
 }
 function toggleAccount(){const e=document.getElementById("accountPanel");e.style.display=e.style.display==="block"?"none":"block";refreshAuthUI();e.scrollIntoView({behavior:"smooth",block:"start"});}
 async function authRequest(path,body,method="POST",token=null){
-  const r=await fetch(SUPABASE_URL+path,{method,headers:{"Content-Type":"application/json","apikey":SUPABASE_KEY,...(token?{Authorization:"Bearer "+token}:{})},...(body?{body:JSON.stringify(body)}:{})});
-  const d=await r.json().catch(()=>({}));
-  if(!r.ok)throw new Error(d.msg||d.message||d.error_description||d.error||d.code||"Request failed ("+r.status+")");
-  return d;
+  let activeToken=token;
+  if(activeToken&&sckSupabase?.auth?.getSession){
+    try{
+      const current=await sckSupabase.auth.getSession();
+      if(!current.error&&current.data?.session?.access_token)activeToken=current.data.session.access_token;
+    }catch(_){}
+  }
+  const send=async accessToken=>{
+    const response=await fetch(SUPABASE_URL+path,{
+      method,
+      headers:{"Content-Type":"application/json","apikey":SUPABASE_KEY,...(accessToken?{Authorization:"Bearer "+accessToken}:{})},
+      ...(body?{body:JSON.stringify(body)}:{})
+    });
+    const data=await response.json().catch(()=>({}));
+    return {response,data};
+  };
+  let result=await send(activeToken);
+  const responseText=[result.data?.msg,result.data?.message,result.data?.error_description,result.data?.error,result.data?.code].filter(Boolean).join(" ");
+  const expiredJwt=/bad_jwt|jwt expired|expired jwt|invalid jwt|invalid claim|token is expired/i.test(responseText);
+  if(activeToken&&(result.response.status===401||(result.response.status===403&&expiredJwt))){
+    let refreshed;
+    try{
+      if(typeof sckSupabase?.auth?.refreshSession!=="function")throw new Error("Session refresh unavailable");
+      refreshed=await sckSupabase.auth.refreshSession();
+    }catch(_){
+      throw new Error("Login session expire ho gaya. Dobara login karein.");
+    }
+    if(refreshed.error||!refreshed.data?.session?.access_token){
+      throw new Error("Login session expire ho gaya. Dobara login karein.");
+    }
+    activeToken=refreshed.data.session.access_token;
+    result=await send(activeToken);
+  }
+  if(!result.response.ok){
+    const detail=result.data?.msg||result.data?.message||result.data?.error_description||result.data?.error||result.data?.code||"";
+    const statusMessage=result.response.status===401
+      ?"Authorization failed after session refresh (401)"
+      :"Request failed ("+result.response.status+")";
+    throw new Error(detail?statusMessage+": "+detail:statusMessage);
+  }
+  return result.data;
 }
 function refreshAuthUI(){
   let s=null;try{s=JSON.parse(localStorage.getItem("sck_auth_session")||"null");}catch(_){}
@@ -455,6 +492,6 @@ async function loadSupabaseProducts(){
 
 loadSupabaseProducts();
 </script><script src="operations-center.js?v=9"></script>
-<script src="product-image-upload.js?v=3"></script><script src="store-upgrade.js?v=2"></script><script src="customer-orders.js?v=4"></script><script src="inventory-admin.js?v=8"></script><script src="app-shell.js?v=5"></script><script src="marketplace-ui.js?v=5"></script><script src="account-auth-fix.js?v=3"></script><script src="account-console.js?v=7"></script><script src="account-preferences.js?v=5"></script><script src="site-navigation.js?v=6"></script><script src="shopping-ux.js?v=2"></script><script src="home-discovery.js?v=5"></script><script src="india-locales.js?v=6"></script><script src="product-reviews.js?v=1"></script><script src="catalog-experience.js?v=4"></script>
+<script src="product-image-upload.js?v=3"></script><script src="store-upgrade.js?v=2"></script><script src="customer-orders.js?v=4"></script><script src="inventory-admin.js?v=8"></script><script src="app-shell.js?v=5"></script><script src="marketplace-ui.js?v=5"></script><script src="account-auth-fix.js?v=4"></script><script src="account-console.js?v=7"></script><script src="account-preferences.js?v=5"></script><script src="site-navigation.js?v=6"></script><script src="shopping-ux.js?v=2"></script><script src="home-discovery.js?v=5"></script><script src="india-locales.js?v=6"></script><script src="product-reviews.js?v=1"></script><script src="catalog-experience.js?v=4"></script>
 <script src="checkout-experience.js?v=5"></script>
 </body></html>
