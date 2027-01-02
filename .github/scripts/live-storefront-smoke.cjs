@@ -164,13 +164,14 @@ async function inspectPage(page, name) {
     };
   });
 
-  await page.evaluate(() => {
-    const input = document.querySelector("#sckBulkProductCsvFile");
-    if (!input) return;
-    const csv = 'name,category,price,old_price,description,image_url,stock\n"QA CSV Speaker",Electronics,249,399,"portable, wireless",,8';
-    const file = new File([csv], "qa-products.csv", {type:"text/csv"});
-    Object.defineProperty(input, "files", {configurable:true, value:[file]});
-    input.dispatchEvent(new Event("change", {bubbles:true}));
+  const qaCsv = Buffer.from([
+    "name,category,price,old_price,description,image_url,stock",
+    '"QA CSV Speaker",Electronics,249,399,"portable, wireless",,8'
+  ].join("\n"), "utf8");
+  await page.locator("#sckBulkProductCsvFile").setInputFiles({
+    name:"qa-products.csv",
+    mimeType:"text/csv",
+    buffer:qaCsv
   });
   await page.waitForFunction(() =>
     document.querySelector("#sckBulkProductImportStatus")?.textContent.includes("1 product row(s) valid"),
