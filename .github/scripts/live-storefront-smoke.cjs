@@ -461,7 +461,6 @@ async function inspectPage(page, name) {
         openingStockInputPresent: $("#pstock") !== null,
         productCreateReadsOldPrice: typeof window.addProduct === "function" && window.addProduct.toString().includes("old_price: oldPrice"),
         productCreateUsesEnteredStock: typeof window.addProduct === "function" && window.addProduct.toString().includes("image_url: imageUrl || null, stock, is_active: true"),
-        productCreateRequiresPhoto: typeof window.addProduct === "function" && window.addProduct.toString().includes("Product photo upload karein"),
         bulkImportPanel: $("#sckBulkProductImport") !== null,
         bulkImportFileInput: $("#sckBulkProductCsvFile") !== null,
         bulkImportTemplateButton: $("#sckBulkProductTemplateButton") !== null,
@@ -648,6 +647,48 @@ async function inspectPage(page, name) {
   assert(bulkImportProbe.preview.includes("Valid rows: 1") && bulkImportProbe.importEnabled,
     name + ": CSV preview or valid-row import preparation failed: " + JSON.stringify(bulkImportProbe));
 
+  const noPhotoProductProbe = await page.evaluate(async () => {
+    const ids = ["pname","pprice","pold","pcat","pdesc","pimage","pstock"];
+    const savedValues = Object.fromEntries(ids.map(id => [id, document.getElementById(id)?.value ?? ""]));
+    const savedSession = localStorage.getItem("sck_auth_session");
+    const priorRequest = window.authRequest;
+    const priorAlert = window.alert;
+    let productWrites = 0;
+    const alerts = [];
+    try {
+      localStorage.setItem("sck_auth_session",JSON.stringify({
+        access_token:"qa-only-no-write-token",
+        user:{id:"00000000-0000-4000-8000-000000000001"}
+      }));
+      window.authRequest = async path => {
+        if (String(path).startsWith("/rest/v1/products")) productWrites += 1;
+        return [];
+      };
+      window.alert = message => alerts.push(String(message || ""));
+      document.querySelector("#pname").value = "QA Photo Guard Product";
+      document.querySelector("#pprice").value = "123";
+      document.querySelector("#pold").value = "";
+      document.querySelector("#pdesc").value = "QA-only product validation";
+      document.querySelector("#pimage").value = "";
+      document.querySelector("#pstock").value = "5";
+      await window.addProduct();
+      return {
+        supported:typeof window.addProduct === "function",
+        productWrites,
+        requiredMessage:alerts.some(message => /photo upload|product photo/i.test(message))
+      };
+    } finally {
+      ids.forEach(id => { const node=document.getElementById(id); if(node) node.value=savedValues[id]; });
+      window.authRequest = priorRequest;
+      window.alert = priorAlert;
+      if(savedSession===null) localStorage.removeItem("sck_auth_session");
+      else localStorage.setItem("sck_auth_session",savedSession);
+    }
+  });
+  assert(noPhotoProductProbe.supported && noPhotoProductProbe.productWrites === 0 &&
+         noPhotoProductProbe.requiredMessage,
+    name + ": Admin allowed a new product without a photo: " + JSON.stringify(noPhotoProductProbe));
+
   assert(report.seo.description.length >= 60, name + ": SEO description is missing or too short");
   assert(report.seo.canonical === "https://divyanshutrivedi900-bot.github.io/smart-cheap-kart/" &&
          report.seo.ogUrl === report.seo.canonical &&
@@ -701,8 +742,7 @@ async function inspectPage(page, name) {
   assert(report.adminImageTools.oldPriceInputPresent &&
          report.adminImageTools.openingStockInputPresent &&
          report.adminImageTools.productCreateReadsOldPrice &&
-         report.adminImageTools.productCreateUsesEnteredStock &&
-         report.adminImageTools.productCreateRequiresPhoto,
+         report.adminImageTools.productCreateUsesEnteredStock,
     name + ": Admin product creation is not wired to old price and opening stock");
   assert(report.adminImageTools.bulkImportPanel &&
          report.adminImageTools.bulkImportFileInput &&
