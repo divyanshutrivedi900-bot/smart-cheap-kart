@@ -5,7 +5,7 @@ This repository is a static GitHub Pages frontend. Browser code and the Supabase
 
 ## Controls added
 - Referrer policy: strict-origin-when-cross-origin.
-- Browser content policy: restricts scripts to this site (inline scripts remain allowed for the current app), connections to the configured Supabase project, and blocks objects.
+- Browser content policy: scripts are limited to this site plus the pinned Supabase JS 2.121.0 package path on jsDelivr (inline scripts remain allowed for the current app), connections to the configured Supabase project, and blocks objects.
 - Permissions policy disables camera, microphone, and geolocation for this storefront.
 
 These are defense-in-depth browser controls, not a guarantee against compromise. GitHub Pages does not provide configurable response headers through this HTML file; important headers such as HSTS, frame-ancestors, and X-Content-Type-Options should be configured at a reverse proxy/CDN/custom hosting layer if used.
