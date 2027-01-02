@@ -51,7 +51,7 @@
     set("#cartItems .sck-cart-empty h3",t.emptyTitle);set("#cartItems .sck-cart-empty p",t.emptyDesc);set("#sckCartContinue",t.continue);
     $$("#cartItems [data-cart-action='remove']").forEach(node=>{if(node.textContent!==t.remove)node.textContent=t.remove});
     const summary=$("#sckCartSummary");if(summary){const rows=$("div",summary);if(rows[0])set("span",t.subtotal,rows[0]);if(rows[1]){set("span",t.deliveryCharges,rows[1]);set("b",t.confirmBefore,rows[1])}set("p",t.finalNote,summary)}
-    set("#sckAcSubtitle",t.accountTitle);set("#sckPrefLanguageLabel",t.accountLanguage);
+    set(".sck-ac-head h2",t.accountTitle);set("#sckPrefLanguageLabel",t.accountLanguage);
     set("#sckPrefReadAloud",t.read);set("#sckPrefStopVoice",t.voiceStop);
     set("#sckAcOrdersShortcut b",t.orders);set("#sckAcWishlistShortcut b",t.wishlist);
   }
