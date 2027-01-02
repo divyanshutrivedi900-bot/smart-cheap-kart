@@ -242,6 +242,79 @@ async function sckVerifyPhoneOtp(){
   }catch(e){authMessage("OTP verification failed: "+authErrorText(e));}
   finally{if(button){button.disabled=false;button.textContent="Verify & Login";}}
 }
+async function sckLinkGoogleIdentity(){
+  if(!sckSupabase){authMessage("Secure login library load nahi hui. Page refresh karein.");return;}
+  let current=null;
+  try{current=(await sckSupabase.auth.getSession()).data.session;}catch(_){}
+  if(!current?.user?.id){authMessage("Pehle apne existing account mein login karein.");return;}
+  const status=document.getElementById("sckAcLinkStatus");
+  if(status)status.textContent="Google account link karne ke liye Google par sign in karein…";
+  try{
+    const redirectTo=location.origin+location.pathname;
+    const {error}=await sckSupabase.auth.linkIdentity({
+      provider:"google",
+      options:{redirectTo,queryParams:{prompt:"select_account"}}
+    });
+    if(error)throw error;
+  }catch(e){
+    const message=authErrorText(e);
+    if(status)status.textContent="Google linking error: "+message;
+  }
+}
+async function sckSendLinkPhoneOtp(){
+  if(!sckSupabase){authMessage("Secure login library load nahi hui. Page refresh karein.");return;}
+  let current=null;
+  try{current=(await sckSupabase.auth.getSession()).data.session;}catch(_){}
+  if(!current?.user?.id){authMessage("Pehle existing account mein login karein.");return;}
+  const input=document.getElementById("sckAcLinkPhoneNumber");
+  let phone;try{phone=sckNormalizeIndianPhone(input?.value);}catch(e){const status=document.getElementById("sckAcLinkStatus");if(status)status.textContent=e.message;return;}
+  const button=document.getElementById("sckAcLinkPhoneSend");
+  const status=document.getElementById("sckAcLinkStatus");
+  if(button){button.disabled=true;button.textContent="Sending OTP…";}
+  try{
+    const {error}=await sckSupabase.auth.updateUser({phone});
+    if(error)throw error;
+    if(input)input.value=phone;
+    const panel=document.getElementById("sckAcLinkPhoneOtpPanel");
+    if(panel)panel.hidden=false;
+    if(status)status.textContent="Is number par verification OTP bheja gaya. 6-digit code enter karein.";
+    document.getElementById("sckAcLinkPhoneOtp")?.focus();
+  }catch(e){if(status)status.textContent="Phone link nahi hua: "+authErrorText(e);}
+  finally{if(button){button.disabled=false;button.textContent="Send verification OTP";}}
+}
+async function sckVerifyLinkPhoneOtp(){
+  if(!sckSupabase){authMessage("Secure login library load nahi hui. Page refresh karein.");return;}
+  const input=document.getElementById("sckAcLinkPhoneNumber");
+  const code=(document.getElementById("sckAcLinkPhoneOtp")?.value||"").replace(/\D/g,"");
+  let phone;try{phone=sckNormalizeIndianPhone(input?.value);}catch(e){const status=document.getElementById("sckAcLinkStatus");if(status)status.textContent=e.message;return;}
+  const status=document.getElementById("sckAcLinkStatus");
+  if(!/^\d{6}$/.test(code)){if(status)status.textContent="6-digit OTP enter karein.";return;}
+  const button=document.getElementById("sckAcLinkPhoneVerify");
+  if(button){button.disabled=true;button.textContent="Verifying…";}
+  try{
+    const {data,error}=await sckSupabase.auth.verifyOtp({phone,token:code,type:"phone_change"});
+    if(error)throw error;
+    authSession=data.session||null;
+    const session=authSession||(await sckSupabase.auth.getSession()).data.session;
+    let profileSaved=false;
+    if(session?.access_token){
+      try{
+        await window.authRequest(
+          "/rest/v1/customer_profiles?id=eq."+encodeURIComponent(session.user.id),
+          {phone},"PATCH",session.access_token
+        );
+        profileSaved=true;
+      }catch(_){}
+    }
+    if(status)status.textContent=profileSaved
+      ?"Mobile number successfully linked to your existing account. Your order history and admin role stay with this account."
+      :"Mobile verified and linked. Please use Save profile if the contact number is not updated there.";
+    const panel=document.getElementById("sckAcLinkPhoneOtpPanel");if(panel)panel.hidden=true;
+    document.dispatchEvent(new CustomEvent("sck:auth-session-changed",{detail:{event:"USER_UPDATED"}}));
+    window.sckRefreshAccount?.();
+  }catch(e){if(status)status.textContent="Phone verification failed: "+authErrorText(e);}
+  finally{if(button){button.disabled=false;button.textContent="Verify & link mobile";}}
+}
 refreshAuthUI();
 
   renderCats();renderProducts();updateCart();renderAdmin();
