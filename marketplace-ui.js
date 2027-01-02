@@ -13,18 +13,59 @@
     if (!head) return;
     const strip = document.createElement("div");
     strip.id = "sckDeliveryStrip";
-    strip.innerHTML = '<button type="button" id="sckDeliveryButton"><span>⌂</span><span><small>DELIVER TO</small><b id="sckDeliveryText">Choose your location</b></span><i>›</i></button><span class="sck-reward-pill">✦ <b>0</b></span>';
+    strip.innerHTML = '<button type="button" id="sckDeliveryButton" aria-haspopup="dialog" aria-controls="sckDeliveryDialog"><span>⌂</span><span><small id="sckDeliveryEyebrow">DELIVER TO</small><b id="sckDeliveryText">Choose delivery PIN code</b></span><i>›</i></button><span class="sck-reward-pill" aria-label="Rewards balance">✦ <b>0</b></span>';
     head.insertAdjacentElement("afterend", strip);
     let place = "";
     try { place = localStorage.getItem("sck_delivery_location") || ""; } catch (_) {}
-    if (place) $("sckDeliveryText").textContent = place;
-    $("sckDeliveryButton").addEventListener("click", () => {
-      const value = prompt("Delivery location / PIN code:", place || "");
-      if (value === null) return;
-      place = value.trim();
-      $("sckDeliveryText").textContent = place || "Choose your location";
-      try { localStorage.setItem("sck_delivery_location", place); } catch (_) {}
+    const isPin = /^\\d{6}$/.test(place);
+    if (isPin) $("sckDeliveryText").textContent = "PIN: " + place;
+    else if (place) $("sckDeliveryText").textContent = "Update delivery PIN";
+    const dialog = document.createElement("section");
+    dialog.id = "sckDeliveryDialog";
+    dialog.hidden = true;
+    dialog.setAttribute("role","dialog");
+    dialog.setAttribute("aria-modal","true");
+    dialog.setAttribute("aria-labelledby","sckDeliveryTitle");
+    dialog.innerHTML =
+      '<div class="sck-delivery-card"><button type="button" class="sck-delivery-close" id="sckDeliveryClose" aria-label="Close">×</button>' +
+      '<span class="sck-delivery-kicker">SMART CHEAP KART</span><h2 id="sckDeliveryTitle">Where should we deliver?</h2>' +
+      '<p id="sckDeliveryHelp">Enter your 6-digit Indian PIN code to save your delivery area.</p>' +
+      '<label for="sckDeliveryPin">Delivery PIN code</label><input id="sckDeliveryPin" type="text" inputmode="numeric" autocomplete="postal-code" maxlength="6" pattern="[0-9]{6}" placeholder="e.g. 226001" aria-describedby="sckDeliveryHelp sckDeliveryError">' +
+      '<p id="sckDeliveryError" role="alert" aria-live="polite"></p><div class="sck-delivery-actions"><button type="button" id="sckDeliveryCancel">Cancel</button><button type="button" id="sckDeliverySave">Save PIN</button></div>' +
+      '<small>Delivery availability and charges will be confirmed before you place an order.</small></div>';
+    document.body.appendChild(dialog);
+    const pin = $("sckDeliveryPin");
+    if (isPin) pin.value = place;
+    const close = () => { dialog.hidden = true; $("sckDeliveryButton").focus(); };
+    const open = () => {
+      dialog.hidden = false;
+      $("sckDeliveryError").textContent = "";
+      pin.value = isPin ? place : "";
+      window.setTimeout(() => pin.focus(),30);
+    };
+    $("sckDeliveryButton").addEventListener("click",open);
+    $("sckDeliveryClose").addEventListener("click",close);
+    $("sckDeliveryCancel").addEventListener("click",close);
+    dialog.addEventListener("click",event => { if(event.target===dialog)close(); });
+    dialog.addEventListener("keydown",event => { if(event.key==="Escape")close(); });
+    pin.addEventListener("input",() => {
+      pin.value = pin.value.replace(/\\D/g,"").slice(0,6);
+      $("sckDeliveryError").textContent = "";
     });
+    const save = () => {
+      const value = pin.value.trim();
+      if (!/^[1-9][0-9]{5}$/.test(value)) {
+        $("sckDeliveryError").textContent = "Enter a valid 6-digit Indian PIN code.";
+        pin.focus();
+        return;
+      }
+      place = value;
+      try { localStorage.setItem("sck_delivery_location",place); } catch (_) {}
+      $("sckDeliveryText").textContent = "PIN: " + place;
+      close();
+    };
+    $("sckDeliverySave").addEventListener("click",save);
+    pin.addEventListener("keydown",event => { if(event.key==="Enter")save(); });
   }
   function addCategoryRail() {
     if ($("sckCategoryRail")) return;
@@ -112,6 +153,22 @@
       #sckDeliveryButton b{font-size:12px;max-width:68vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
       #sckDeliveryButton i{font-style:normal;font-size:21px}
       .sck-reward-pill{background:#fff;border:1px solid #eee0d5;border-radius:20px;padding:7px 11px;font-size:12px;color:#5948d8}
+      #sckDeliveryDialog[hidden]{display:none}
+      #sckDeliveryDialog{position:fixed;inset:0;z-index:10050;display:grid;place-items:center;padding:18px;background:#101426a8;backdrop-filter:blur(4px)}
+      .sck-delivery-card{position:relative;width:min(100%,430px);padding:26px 22px 20px;border:1px solid #e7e8f0;border-radius:24px;background:#fff;box-shadow:0 24px 70px #080d2580;color:#20243a}
+      .sck-delivery-close{position:absolute;right:14px;top:12px;width:36px;height:36px;border:1px solid #e8eaf1;border-radius:50%;background:#fff;font-size:24px;color:#454b5e}
+      .sck-delivery-kicker{color:#6657c9;font-size:10px;font-weight:900;letter-spacing:1.2px}
+      .sck-delivery-card h2{margin:9px 35px 7px 0;font-size:23px;line-height:1.2}
+      .sck-delivery-card p{margin:0 0 17px;color:#72798a;font-size:13px;line-height:1.5}
+      .sck-delivery-card label{display:block;margin-bottom:6px;font-size:12px;font-weight:800}
+      #sckDeliveryPin{width:100%;height:49px;padding:0 14px;border:1px solid #dfe2eb;border-radius:12px;background:#fff;color:#20243a;font-size:18px;letter-spacing:2px}
+      #sckDeliveryPin:focus{outline:3px solid #c9c3ff;border-color:#6557cc}
+      #sckDeliveryError{min-height:18px;margin:5px 0 8px;color:#b42318;font-size:11px}
+      .sck-delivery-actions{display:flex;justify-content:flex-end;gap:9px;margin:4px 0 13px}
+      .sck-delivery-actions button{min-height:42px;padding:0 17px;border:1px solid #e1e3ed;border-radius:11px;background:#fff;color:#42485c;font-weight:800}
+      .sck-delivery-actions #sckDeliverySave{border-color:#28264f;background:#28264f;color:#fff}
+      .sck-delivery-card>small{display:block;color:#7b8292;font-size:10px;line-height:1.45}
+      @media(max-width:700px){.sck-delivery-card{padding:25px 18px 18px;border-radius:22px}.sck-delivery-card h2{font-size:21px}}
       #sckCategoryRail{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:8px;margin:20px 0 8px}
       #sckCategoryRail button{display:grid;justify-items:center;gap:6px;min-width:0;border:0;background:transparent;color:#303348;padding:7px 3px}
       #sckCategoryRail button span{display:grid;place-items:center;width:49px;height:49px;border-radius:16px;background:linear-gradient(145deg,#fff,#f0edff);box-shadow:0 4px 12px #26224a10;font-size:25px}
