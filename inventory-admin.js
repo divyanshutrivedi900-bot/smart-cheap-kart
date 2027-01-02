@@ -113,7 +113,6 @@
         }
       }
       const uploadedPaths = [];
-      const uploadedPaths = [];
       try {
         const check = await authRequest("/rest/v1/admin_users?select=user_id&user_id=eq."+encodeURIComponent(s.user.id),null,"GET",s.access_token);
         if (window.sckSupabase?.auth?.getSession) {
