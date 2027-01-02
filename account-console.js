@@ -35,7 +35,19 @@
 
       <section class="sck-ac-auth" id="sckAcAuth">
         <h3>Login or create an account</h3>
-        <p>Use your email and password to access your orders and saved details.</p>
+        <p>Choose a secure sign-in method. Your orders stay protected by your account.</p>
+        <button type="button" class="sck-ac-google" id="sckAcGoogleLogin"><span class="sck-ac-google-mark">G</span>Continue with Google</button>
+        <div class="sck-ac-auth-divider"><span>OR CONTINUE WITH MOBILE</span></div>
+        <label class="sck-ac-field">Mobile number<input id="sckAcPhoneNumber" type="tel" inputmode="tel" autocomplete="tel" maxlength="16" placeholder="+91 98765 43210"></label>
+        <button type="button" class="sck-ac-primary sck-ac-full" id="sckAcSendPhoneOtp">Send OTP</button>
+        <div id="sckAcPhoneOtpPanel" class="sck-ac-phone-verify" hidden>
+          <label class="sck-ac-field">6-digit OTP<input id="sckAcPhoneOtp" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" placeholder="Enter OTP"></label>
+          <div class="sck-ac-auth-actions">
+            <button type="button" class="sck-ac-primary" id="sckAcVerifyPhoneOtp">Verify & Login</button>
+            <button type="button" class="sck-ac-secondary" id="sckAcResendPhoneOtp">Resend OTP</button>
+          </div>
+        </div>
+        <div class="sck-ac-auth-divider"><span>OR USE EMAIL</span></div>
         <label class="sck-ac-field">Email address<input id="authEmail" type="email" autocomplete="username" placeholder="you@example.com"></label>
         <label class="sck-ac-field">Password<div class="sck-ac-password"><input id="authPassword" type="password" autocomplete="current-password" minlength="8" placeholder="At least 8 characters"><button type="button" id="sckAcShowPassword">Show</button></div></label>
         <div class="sck-ac-auth-actions">
@@ -43,6 +55,7 @@
           <button type="button" class="sck-ac-secondary" id="sckAcSignup">Create account</button>
         </div>
         <button type="button" class="sck-ac-link" id="sckAcForgot">Forgot password?</button>
+        <p class="sck-ac-auth-note">Email and mobile sign-ins are separate identities unless a phone number is securely linked to an existing account. Do not create a second account to recover old orders.</p>
         <div id="authStatus" class="sck-ac-status" role="status" aria-live="polite"></div><span id="authUserLabel" hidden></span>
       </section>
 
@@ -98,6 +111,10 @@
     $("sckAcLogin").addEventListener("click", () => window.signIn?.());
     $("sckAcSignup").addEventListener("click", () => window.signUp?.());
     $("sckAcForgot").addEventListener("click", () => window.resetPassword?.());
+    $("sckAcGoogleLogin").addEventListener("click", () => window.sckSignInWithGoogle?.());
+    $("sckAcSendPhoneOtp").addEventListener("click", () => window.sckSendPhoneOtp?.());
+    $("sckAcVerifyPhoneOtp").addEventListener("click", () => window.sckVerifyPhoneOtp?.());
+    $("sckAcResendPhoneOtp").addEventListener("click", () => window.sckSendPhoneOtp?.());
     $("logoutButton").addEventListener("click", () => window.signOut?.());
     $("sckSaveProfile").addEventListener("click", saveProfile);
     $("sckAcOrdersShortcut").addEventListener("click", () => {
@@ -136,6 +153,12 @@
       .sck-ac-welcome-copy span{font-size:10px;color:#087b43}
       .sck-ac-verified{display:none;width:23px;height:23px;place-items:center;border-radius:50%;background:#e7f7ee;color:#087b43;font-weight:900}
       .sck-ac-auth{padding:8px 17px 18px}
+      .sck-ac-google{width:100%;min-height:45px;display:flex;align-items:center;justify-content:center;gap:10px;border:1px solid #dfe3ed;border-radius:10px;background:#fff;color:#30364a;font-size:13px;font-weight:800}
+      .sck-ac-google-mark{width:23px;height:23px;display:grid;place-items:center;border:1px solid #e7e9ef;border-radius:50%;color:#4285f4;font-size:15px;font-weight:900}
+      .sck-ac-auth-divider{display:flex;align-items:center;gap:10px;margin:15px 0;color:#8b91a0;font-size:9px;font-weight:850;letter-spacing:.7px}
+      .sck-ac-auth-divider:before,.sck-ac-auth-divider:after{content:"";height:1px;flex:1;background:#eceef3}
+      .sck-ac-phone-verify{margin-top:10px;padding:11px;border:1px solid #e4e7f0;border-radius:11px;background:#f8f9fd}
+      .sck-ac-auth-note{margin:12px 0 0;color:#7b8290;font-size:10px;line-height:1.5}
       .sck-ac-auth h3,.sck-ac-section h3{margin:0;color:#22263a;font-size:16px}
       .sck-ac-auth>p,.sck-ac-section-head p{margin:4px 0 12px;color:#7a8191;font-size:11px;line-height:1.4}
       .sck-ac-field{display:grid;gap:6px;margin:11px 0;color:#4d5568;font-size:12px;font-weight:700}
@@ -390,7 +413,7 @@
       if (status && status.textContent) status.style.display = "block";
       return;
     }
-    const email = session.user.email || "Customer";
+    const email = session.user.email || session.user.phone || "Customer";
     $("sckAcEmail").textContent = email;
     $("sckAcSignedInEmail").textContent = email;
     $("sckAcRole").textContent = "Customer account";
