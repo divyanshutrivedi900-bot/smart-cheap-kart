@@ -219,7 +219,9 @@
         (id === "cart" ? '<i id="sckMainCartCount">0</i>' : "") +
         '</span><small>' + label + '</small></button>'
       ).join("");
-      document.body.appendChild(nav);
+      const main = document.querySelector("main.wrap");
+      if (main) main.insertAdjacentElement("beforebegin",nav);
+      else document.body.appendChild(nav);
     }
     if (!nav.dataset.sckBound) {
       nav.addEventListener("click", event => {
@@ -256,7 +258,7 @@
     style.textContent = `
       .sck-page{display:none;min-height:45vh}
       .sck-page.is-active{display:block}
-      #accountHeaderBtn,#adminHeaderBtn{display:none!important}
+      #adminHeaderBtn{display:none!important}
       .sck-nav{display:none!important}
       body.sck-route-account .head .search,
       body.sck-route-cart .head .search,
@@ -295,7 +297,15 @@
       #sckViewSupport #paymentInfo,#sckViewSupport #sckHelp{display:block!important;margin:12px 0}
       #sckViewSupport #sckHelp .btn{display:inline-block}
       #sckMainBottomBar{display:none}
+      @media(min-width:701px){
+        #sckMainBottomBar{position:relative;z-index:9;display:flex;align-items:center;justify-content:center;gap:8px;width:min(calc(100% - 36px),1180px);height:54px;margin:12px auto 0;padding:5px;background:#fff;border:1px solid #e3e5ed;border-radius:14px;box-shadow:0 5px 18px #151a350a}
+        #sckMainBottomBar button{display:flex;flex-direction:row;align-items:center;justify-content:center;gap:7px;min-width:94px;padding:9px 15px;border:0;border-radius:10px;background:transparent;color:#53596b;font:inherit;cursor:pointer}
+        #sckMainBottomBar button.is-active{background:#edf0ff;color:#2458c8}
+        #sckMainBottomBar small{font-size:13px;font-weight:700}
+        #sckMainBottomBar .sck-main-icon{position:relative;display:grid;place-items:center;height:25px;font-size:20px;line-height:1}
+      }
       @media(max-width:700px){
+        #accountHeaderBtn{display:none!important}
         body{padding-bottom:calc(var(--sck-bottom-content-space,190px) + env(safe-area-inset-bottom))!important;scroll-padding-bottom:calc(var(--sck-bottom-content-space,190px) + env(safe-area-inset-bottom))}
         .head .bar{grid-template-rows:auto auto!important}
         .head .bar .search{grid-column:1/-1!important;grid-row:2!important}

@@ -408,10 +408,17 @@ async function inspectPage(page, name) {
     offersActive: Boolean(document.querySelector("#sckViewOffers")?.classList.contains("is-active")),
     homeActive: Boolean(document.querySelector("#sckViewHome")?.classList.contains("is-active")),
     cartNavigationPresent: Boolean(document.querySelector("#sckMainBottomBar button[data-tab='cart']")),
-    accountNavigationPresent: Boolean(document.querySelector("#sckMainBottomBar button[data-tab='account']"))
+    accountNavigationPresent: Boolean(document.querySelector("#sckMainBottomBar button[data-tab='account']")),
+    desktopNavVisible: window.innerWidth <= 700 || Boolean(document.querySelector("#sckMainBottomBar") &&
+      getComputedStyle(document.querySelector("#sckMainBottomBar")).display !== "none" &&
+      document.querySelector("#sckMainBottomBar").getClientRects().length),
+    desktopAccountButtonVisible: window.innerWidth <= 700 || Boolean(document.querySelector("#accountHeaderBtn") &&
+      getComputedStyle(document.querySelector("#accountHeaderBtn")).display !== "none" &&
+      document.querySelector("#accountHeaderBtn").getClientRects().length)
   }));
   assert(routeStabilityProbe.offersActive && !routeStabilityProbe.homeActive &&
-         routeStabilityProbe.cartNavigationPresent && routeStabilityProbe.accountNavigationPresent,
+         routeStabilityProbe.cartNavigationPresent && routeStabilityProbe.accountNavigationPresent &&
+         routeStabilityProbe.desktopNavVisible && routeStabilityProbe.desktopAccountButtonVisible,
     name + ": emergency loading fallback switched away from the selected page: " + JSON.stringify(routeStabilityProbe));
 
   await page.evaluate(() => window.sckNavigate?.("cart"));
