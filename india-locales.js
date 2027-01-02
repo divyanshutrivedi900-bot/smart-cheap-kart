@@ -70,17 +70,17 @@
     $$("#cartItems [data-cart-action='remove']").forEach(node=>{if(node.textContent!==t.remove)node.textContent=t.remove});
     const summary=$("#sckCartSummary");if(summary){const rows=$("div",summary);if(rows[0])set("span",t.subtotal,rows[0]);if(rows[1]){set("span",t.deliveryCharges,rows[1]);set("b",t.confirmBefore,rows[1])}set("p",t.finalNote,summary)}
     set(".sck-ac-head h2",t.accountTitle);set("#sckPrefLanguageLabel",t.accountLanguage);set("#sckPrefScopeNote",scopeNotes[lang]||scopeNotes.hi);
-    const checkout=checkoutCopy[lang]||checkoutCopy.hi;
-    set("#sckCheckoutTitle",checkout.title);
+    const checkoutText=checkoutCopy[lang]||checkoutCopy.hi;
+    set("#sckCheckoutTitle",checkoutText.title);
     const checkoutHeadings=$("#sckCheckoutFormView h3");
-    if(checkoutHeadings[0])set("#sckCheckoutFormView h3:first-of-type",checkout.details);
-    if(checkoutHeadings[1])checkoutHeadings[1].textContent=checkout.summary;
-    setLabel("#sckCheckoutName",checkout.name);setLabel("#sckCheckoutPhone",checkout.phone);
-    setLabel("#sckCheckoutAddress",checkout.address);setLabel("#sckCheckoutPin",checkout.pin);
-    setAttr("#sckCheckoutAddress","placeholder",checkout.addressHint);setAttr("#sckCheckoutPin","placeholder",checkout.pinHint);
-    set(".sck-checkout-total span",checkout.subtotal);set(".sck-checkout-note",checkout.note);
+    if(checkoutHeadings[0])set("#sckCheckoutFormView h3:first-of-type",checkoutText.details);
+    if(checkoutHeadings[1])checkoutHeadings[1].textContent=checkoutText.summary;
+    setLabel("#sckCheckoutName",checkoutText.name);setLabel("#sckCheckoutPhone",checkoutText.phone);
+    setLabel("#sckCheckoutAddress",checkoutText.address);setLabel("#sckCheckoutPin",checkoutText.pin);
+    setAttr("#sckCheckoutAddress","placeholder",checkoutText.addressHint);setAttr("#sckCheckoutPin","placeholder",checkoutText.pinHint);
+    set(".sck-checkout-total span",checkoutText.subtotal);set(".sck-checkout-note",checkoutText.note);
     set(".sck-checkout-payment b",t.cod);set(".sck-checkout-payment small",t.codDesc);
-    set("#sckCheckoutSubmit",checkout.place);
+    set("#sckCheckoutSubmit",checkoutText.place);
     set("#sckPrefReadAloud",t.read);set("#sckPrefStopVoice",t.voiceStop);
     set("#sckAcOrdersShortcut b",t.orders);set("#sckAcWishlistShortcut b",t.wishlist);
   }
