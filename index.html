@@ -3,7 +3,7 @@
 <title>Smart Cheap Kart | Smart Shopping, Better Savings</title>
 <meta name="description" content="Smart Cheap Kart पर उपलब्ध electronics और shopping products देखें। Product details, stock availability और Cash on Delivery checkout का अनुभव लें।">
 <meta name="application-name" content="Smart Cheap Kart">
-<meta name="sck-build-marker" content="sck-2027-01-02-admin-orders-count-12">
+<meta name="sck-build-marker" content="sck-2027-01-02-catalogue-photo-required-13">
 <meta name="theme-color" content="#171b35">
 <meta name="color-scheme" content="light">
 <link rel="canonical" href="https://divyanshutrivedi900-bot.github.io/smart-cheap-kart/">
@@ -98,10 +98,13 @@ async function addProduct(){
   if(!Number.isInteger(stock)||stock<0){
     alert("Opening stock 0 ya usse bada poora number hona chahiye.");return;
   }
-  if(imageUrl){
-    try{if(new URL(imageUrl).protocol!=="https:")throw new Error("https required")}
-    catch(_){alert("Product image ke liye valid HTTPS image URL ya Admin image uploader use karein.");return}
+  if(!imageUrl){
+    alert("Product photo upload karein ya valid HTTPS image URL add karein. Photo ke bina product publish nahi hoga.");
+    document.getElementById("sckImageFile")?.focus();
+    return;
   }
+  try{if(new URL(imageUrl).protocol!=="https:")throw new Error("https required")}
+  catch(_){alert("Product image ke liye valid HTTPS image URL ya Admin image uploader use karein.");return}
   const button=document.querySelector('#adminPanel button[onclick="addProduct()"]');
   if(button){button.disabled=true;button.textContent="Saving product…"}
   try{

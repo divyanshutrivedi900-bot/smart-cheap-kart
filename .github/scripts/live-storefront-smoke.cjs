@@ -257,7 +257,7 @@ async function inspectPage(page, name) {
   const cartUiProbe = await page.evaluate(() => {
     const previous = localStorage.getItem("sck_cart");
     const previousCart = JSON.parse(window.eval("JSON.stringify(cart)") || "{}");
-    const product = products.find(item => /earbud|headphone/i.test(item.name || ""));
+    const product = products.find(item => /earbud|headphone/i.test(item.name || "") && !String(item.image_url || "").trim());
     if (!product) return {productFound:false};
     window.eval("cart = {}; cart[" + JSON.stringify(String(product.id)) + "] = 1; updateCart();");
     const summary = document.querySelector("#sckCartSummary");
@@ -461,6 +461,7 @@ async function inspectPage(page, name) {
         openingStockInputPresent: $("#pstock") !== null,
         productCreateReadsOldPrice: typeof window.addProduct === "function" && window.addProduct.toString().includes("old_price: oldPrice"),
         productCreateUsesEnteredStock: typeof window.addProduct === "function" && window.addProduct.toString().includes("image_url: imageUrl || null, stock, is_active: true"),
+        productCreateRequiresPhoto: typeof window.addProduct === "function" && window.addProduct.toString().includes("Product photo upload karein"),
         bulkImportPanel: $("#sckBulkProductImport") !== null,
         bulkImportFileInput: $("#sckBulkProductCsvFile") !== null,
         bulkImportTemplateButton: $("#sckBulkProductTemplateButton") !== null,
@@ -700,7 +701,8 @@ async function inspectPage(page, name) {
   assert(report.adminImageTools.oldPriceInputPresent &&
          report.adminImageTools.openingStockInputPresent &&
          report.adminImageTools.productCreateReadsOldPrice &&
-         report.adminImageTools.productCreateUsesEnteredStock,
+         report.adminImageTools.productCreateUsesEnteredStock &&
+         report.adminImageTools.productCreateRequiresPhoto,
     name + ": Admin product creation is not wired to old price and opening stock");
   assert(report.adminImageTools.bulkImportPanel &&
          report.adminImageTools.bulkImportFileInput &&
