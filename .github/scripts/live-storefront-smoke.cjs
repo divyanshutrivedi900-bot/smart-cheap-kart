@@ -38,6 +38,25 @@ async function inspectPage(page, name) {
   });
   assert(response && response.ok(), name + ": public Pages returned " + (response?.status() ?? "no response"));
 
+  const assetBase = base.endsWith("/") ? base : base + "/";
+  const [robotsResponse, sitemapResponse, faviconResponse, missingPageResponse] = await Promise.all([
+    page.request.get(new URL("robots.txt", assetBase).toString()),
+    page.request.get(new URL("sitemap.xml", assetBase).toString()),
+    page.request.get(new URL("favicon.svg", assetBase).toString()),
+    page.request.get(new URL("qa-missing-page-check", assetBase).toString())
+  ]);
+  const [robotsText, sitemapText, missingPageText] = await Promise.all([
+    robotsResponse.text(), sitemapResponse.text(), missingPageResponse.text()
+  ]);
+  assert(robotsResponse.ok() && /Sitemap:/i.test(robotsText),
+    name + ": robots.txt missing or does not advertise sitemap");
+  assert(sitemapResponse.ok() && sitemapText.includes("https://divyanshutrivedi900-bot.github.io/smart-cheap-kart/"),
+    name + ": sitemap.xml missing or does not contain the storefront URL");
+  assert(faviconResponse.ok() && /<svg[\\s>]/i.test(await faviconResponse.text()),
+    name + ": branded SVG favicon failed to load");
+  assert(missingPageResponse.status() === 404 && missingPageText.includes("यह पेज नहीं मिला"),
+    name + ": branded 404 page did not return the expected not-found response");
+
   await page.waitForFunction(() =>
     window.sckProductsLoadState === "ready" ||
     window.sckProductsLoadState === "error", null, { timeout: 60000 });
@@ -66,6 +85,13 @@ async function inspectPage(page, name) {
     }));
     return {
       title: document.title,
+      seo: {
+        description: $("meta[name='description']")?.content || "",
+        canonical: $("link[rel='canonical']")?.href || "",
+        ogTitle: $("meta[property='og:title']")?.content || "",
+        ogUrl: $("meta[property='og:url']")?.content || "",
+        favicon: $("link[rel='icon']")?.getAttribute("href") || ""
+      },
       readyState: document.readyState,
       loadState: window.sckProductsLoadState,
       authSdkAvailable: Boolean(window.sckSupabase && window.sckSupabase.auth),
@@ -126,6 +152,12 @@ async function inspectPage(page, name) {
     };
   });
 
+  assert(report.seo.description.length >= 60, name + ": SEO description is missing or too short");
+  assert(report.seo.canonical === "https://divyanshutrivedi900-bot.github.io/smart-cheap-kart/" &&
+         report.seo.ogUrl === report.seo.canonical &&
+         report.seo.ogTitle === report.title &&
+         report.seo.favicon === "/smart-cheap-kart/favicon.svg",
+    name + ": canonical, social preview or favicon metadata is inconsistent");
   assert(report.loadState === "ready", name + ": Supabase catalogue did not load");
   assert(report.authSdkAvailable, name + ": Supabase Auth SDK was blocked or not initialized");
   assert(report.authControls.accountAuthMounted &&
