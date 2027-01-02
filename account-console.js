@@ -122,6 +122,15 @@
           <div class="sck-ac-security-row"><span>Signed in as</span><b id="sckAcSignedInEmail"></b></div>
           <button type="button" class="sck-ac-logout" id="logoutButton">Log out</button>
         </section>
+
+        <section class="sck-ac-section" id="sckAcDataControls">
+          <div class="sck-ac-section-head">
+            <div><h3 id="sckAcDeletionHeading">Privacy & data controls</h3><p id="sckAcDeletionCopy">Request deletion of your account and associated personal data.</p></div>
+            <span class="sck-ac-icon" aria-hidden="true">🗑️</span>
+          </div>
+          <a id="sckAcDeleteAccountLink" class="sck-ac-secondary sck-ac-full" href="./account-deletion.html" style="display:flex;align-items:center;justify-content:center;text-decoration:none">Request account deletion</a>
+          <p id="sckAcDeletionSafety" class="sck-ac-muted">Never share your password, OTP or payment PIN with support.</p>
+        </section>
       </section>
     `;
 
