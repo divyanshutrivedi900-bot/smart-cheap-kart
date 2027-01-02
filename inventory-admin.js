@@ -253,7 +253,7 @@
   async function loadInventoryProducts() {
     const response = await fetch(
       SUPABASE_URL + "/rest/v1/products?select=id,name,description,price,old_price,category,image_url,gallery_images,stock,is_active,created_at&is_active=eq.true",
-      { headers: { apikey: SUPABASE_KEY, Authorization: "Bearer " + SUPABASE_KEY } }
+      { headers: { apikey: SUPABASE_KEY } }
     );
     if (!response.ok) throw new Error("Supabase products request failed (" + response.status + ")");
     const data = await response.json();
