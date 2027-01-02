@@ -116,8 +116,8 @@
       root.setAttribute("aria-label", "प्रोडक्ट सुझाव और ऑफर");
       root.innerHTML =
         '<section class="sck-home-shelf" id="sckHomePicks">' +
-          '<div class="sck-home-heading"><div><span class="sck-home-eyebrow">SMART PICKS</span>' +
-          '<h2>आपके लिए चुने गए प्रोडक्ट</h2><p>अभी स्टोर में उपलब्ध असली products।</p></div>' +
+          '<div class="sck-home-heading"><div><span class="sck-home-eyebrow">LIVE STORE CATALOGUE</span>' +
+          '<h2>अभी उपलब्ध प्रोडक्ट</h2><p>स्टोर में मौजूद प्रोडक्ट देखें और सीधे कार्ट में जोड़ें।</p></div>' +
           '<button type="button" class="sck-home-see-all" data-home-catalog>सभी देखें →</button></div>' +
           '<div class="sck-home-product-rail" id="sckHomeProductRail" aria-live="polite"></div>' +
         '</section>' +
@@ -126,8 +126,13 @@
           '<h2>आज के ऑफर</h2><p>केवल उन्हीं प्रोडक्ट पर छूट जो कैटलॉग में दर्ज है।</p></div></div>' +
           '<div class="sck-home-product-rail" id="sckHomeDealsRail"></div>' +
         '</section>' +
+        '<section class="sck-home-service-strip" id="sckHomeServiceStrip" aria-label="Shopping information">' +
+          '<article><span>💵</span><div><b>Cash on Delivery</b><small>डिलीवरी पर भुगतान करें</small></div></article>' +
+          '<article><span>🔒</span><div><b>Secure checkout</b><small>अपने अकाउंट से सुरक्षित ऑर्डर</small></div></article>' +
+          '<article><span>📦</span><div><b>Order tracking</b><small>Account में ऑर्डर की स्थिति देखें</small></div></article>' +
+        '</section>' +
         '<div class="sck-home-coming" id="sckHomeComing"><span>＋</span><span>' +
-          '<strong>और कैटेगरी जल्द आ रही हैं</strong>नई कैटेगरी तभी दिखेंगी जब उनके वास्तविक प्रोडक्ट जोड़े जाएँगे।</span></div>';
+          '<strong>और कैटेगरी जल्द आ रही हैं</strong>नई कैटेगरी तभी खुलेंगी जब उनके वास्तविक प्रोडक्ट जोड़े जाएँगे।</span></div>';
       const support = $("sckHomeSupportLink");
       const trust = document.querySelector(".trustbar");
       const rail = $("sckCategoryRail");
@@ -140,13 +145,13 @@
     const available = items.filter((p) => !Number.isFinite(Number(p.stock)) || Number(p.stock) > 0);
     const picksSection = $("sckHomePicks");
     const picks = $("sckHomeProductRail");
-    // Do not repeat a tiny catalogue in both Smart Picks and Popular Products.
-    const showSmartPicks = available.length >= 4;
+    // Show the real catalogue even while the shop is still small.
+    const showSmartPicks = available.length >= 1;
     if (picksSection) picksSection.hidden = !showSmartPicks;
     if (picks) {
       picks.innerHTML = showSmartPicks
         ? available.slice(0, Math.min(6, available.length)).map(productMarkup).join("")
-        : "";
+        : '<div class="sck-home-empty">अभी खरीदने योग्य प्रोडक्ट उपलब्ध नहीं हैं। कृपया बाद में देखें।</div>';
     }
     const deals = items.filter((p) => {
       const old = Number(p.old ?? p.old_price ?? 0);
