@@ -76,6 +76,7 @@
         <section class="sck-ac-section" id="sckAcIdentityLinks">
           <div class="sck-ac-section-head"><div><h3>Login methods</h3><p>Connect Google and a verified mobile number to this same account.</p></div><span class="sck-ac-icon">🔗</span></div>
           <button type="button" class="sck-ac-google" id="sckAcLinkGoogle"><span class="sck-ac-google-mark">G</span>Link Google to this account</button>
+          <div id="sckAcLinkedMethods" class="sck-ac-muted" role="status" aria-live="polite">Loading linked sign-in methods…</div>
           <div class="sck-ac-auth-divider"><span>LINK VERIFIED MOBILE</span></div>
           <label class="sck-ac-field">Mobile number<input id="sckAcLinkPhoneNumber" type="tel" inputmode="tel" autocomplete="tel" maxlength="16" placeholder="+91 98765 43210"></label>
           <button type="button" class="sck-ac-primary sck-ac-full" id="sckAcLinkPhoneSend">Send verification OTP</button>
@@ -83,7 +84,7 @@
             <label class="sck-ac-field">6-digit verification OTP<input id="sckAcLinkPhoneOtp" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" placeholder="Enter OTP"></label>
             <button type="button" class="sck-ac-primary sck-ac-full" id="sckAcLinkPhoneVerify">Verify & link mobile</button>
           </div>
-          <p class="sck-ac-auth-note">Link while signed in to your existing account. This keeps the same customer ID, order history and admin permissions. Do not use Create account to add another login method.</p>
+          <p class="sck-ac-auth-note">Link while signed in to your existing account. This keeps the same customer ID, order history and admin permissions. Google linking requires Manual Linking in Supabase Auth; mobile linking requires SMS and phone confirmations. Do not use Create account to add another login method.</p>
           <div id="sckAcLinkStatus" class="sck-ac-muted" role="status" aria-live="polite"></div>
         </section>
 
@@ -439,6 +440,7 @@
     $("sckAcVerified").style.display = "grid";
     $("sckAcVerified").textContent = "✓";
     $("authUserLabel").textContent = email;
+    window.sckRefreshLinkedIdentityStatus?.();
     $("logoutButton").style.display = "block";
     renderWishlist();
     await verifyAdmin(session);
