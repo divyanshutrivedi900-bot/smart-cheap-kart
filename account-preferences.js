@@ -305,6 +305,12 @@
       body.sck-dark-mode #accountPanel input,body.sck-dark-mode #accountPanel textarea,body.sck-dark-mode #accountPanel select{background:#111a2a!important;color:#f3f5fb!important;border-color:#43506b!important}
       body.sck-dark-mode #sckAccountPreferences select{background:#111a2a;color:#f3f5fb;border-color:#43506b}
       body.sck-dark-mode .sck-phone-unavailable{background:#202b3f;border-color:#46516a}
+      body.sck-dark-mode .card,body.sck-dark-mode .sck-home-product,body.sck-dark-mode .trustitem,body.sck-dark-mode #sckCategoryRail,body.sck-dark-mode .sck-home-coming{background:#182235!important;border-color:#354158!important;color:#e8ebf4!important}
+      body.sck-dark-mode .details h3,body.sck-dark-mode .sck-home-product-body b,body.sck-dark-mode .sck-home-heading h2,body.sck-dark-mode .sck-home-coming strong{color:#e8ebf4!important}
+      body.sck-dark-mode .details,body.sck-dark-mode .sck-home-product-body{color:#e8ebf4}
+      body.sck-dark-mode .chip:not(.active){background:#1a2538;border-color:#3a465f;color:#e7ebf5}
+      body.sck-dark-mode #sckCategoryRail button{color:#e7ebf5}
+      body.sck-large-text .details h3,body.sck-large-text .sck-home-product-body b,body.sck-large-text .section h2,body.sck-large-text .sck-home-heading h2{font-size:1.12em}
       @media(max-width:560px){#sckAccountPreferences .sck-pref-grid{grid-template-columns:1fr 1fr}#sckAccountPreferences .sck-pref-grid label:first-child{grid-column:1/-1}}
       @media(max-width:370px){#sckAccountPreferences .sck-pref-grid{grid-template-columns:1fr}#sckAccountPreferences .sck-pref-grid label:first-child{grid-column:auto}#sckAccountPreferences .sck-pref-voice{grid-template-columns:1fr}}
       @media(prefers-reduced-motion:reduce){#sckAccountPreferences *{scroll-behavior:auto!important}}
@@ -350,6 +356,9 @@
     window.addEventListener("storage",event => {
       if (event.key === STORAGE_KEY) { preferences = readPreferences(); applyTheme(); translateAccount(); }
     });
+    document.addEventListener("sck:account-rendered",translateAccount);
+    const systemTheme = window.matchMedia?.("(prefers-color-scheme: dark)");
+    systemTheme?.addEventListener?.("change",() => { if(preferences.theme==="system")applyTheme(); });
     applyTheme(); translateAccount(); disableUnavailablePhoneAuth();
     return true;
   }
