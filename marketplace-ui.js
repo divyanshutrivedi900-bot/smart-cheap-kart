@@ -17,7 +17,7 @@
     head.insertAdjacentElement("afterend", strip);
     let place = "";
     try { place = localStorage.getItem("sck_delivery_location") || ""; } catch (_) {}
-    const isPin = /^\\d{6}$/.test(place);
+    let isPin = /^\\d{6}$/.test(place);
     if (isPin) $("sckDeliveryText").textContent = "PIN: " + place;
     else if (place) $("sckDeliveryText").textContent = "Update delivery PIN";
     const dialog = document.createElement("section");
@@ -60,6 +60,7 @@
         return;
       }
       place = value;
+      isPin = true;
       try { localStorage.setItem("sck_delivery_location",place); } catch (_) {}
       $("sckDeliveryText").textContent = "PIN: " + place;
       close();
