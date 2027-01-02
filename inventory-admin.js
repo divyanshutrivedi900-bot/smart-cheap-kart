@@ -220,10 +220,12 @@
           imported += batch.length;
           status.textContent = imported + " / " + unique.length + " products save ho gaye…";
         }
-        await loadInventoryProducts();
+        let refreshWarning = "";
+        try { await loadInventoryProducts(); }
+        catch (refreshError) { refreshWarning = " Catalogue refresh nahi hua: " + (refreshError.message || "refresh error") + "."; }
         resetPreview();
         input.value = "";
-        status.textContent = imported + " products successfully import hue. Duplicate rows skipped: " + duplicateCount + ".";
+        status.textContent = imported + " products successfully import hue. Duplicate rows skipped: " + duplicateCount + "." + refreshWarning;
       } catch (error) {
         status.textContent = "Import error: " + (error.message || "Unknown error") + ". Agar kuch batches save ho gaye, unhe Admin product list mein check karein.";
       } finally {
