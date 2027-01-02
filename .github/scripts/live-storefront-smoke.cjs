@@ -18,6 +18,24 @@ async function inspectPage(page, name) {
   const consoleErrors = [];
   const assetFailures = [];
   const httpFailures = [];
+  const requestFailures = [];
+  const navigationTrace = [];
+  page.on("request", request => {
+    const url = request.url();
+    if (url.includes("github.io") || url.includes("jsdelivr.net") || url.includes("supabase.co")) {
+      navigationTrace.push({event:"request",url,resourceType:request.resourceType()});
+    }
+  });
+  page.on("requestfailed", request => {
+    const failure = {url:request.url(),resourceType:request.resourceType(),error:request.failure()?.errorText || "request failed"};
+    requestFailures.push(failure);
+    navigationTrace.push({event:"requestfailed",...failure});
+  });
+  page.on("requestfinished", request => {
+    if (request.url().includes("jsdelivr.net") || request.url().includes("github.io")) {
+      navigationTrace.push({event:"requestfinished",url:request.url(),resourceType:request.resourceType()});
+    }
+  });
   page.on("pageerror", error => pageErrors.push(error.message));
   page.on("console", message => {
     if (message.type() === "error") consoleErrors.push(message.text());
@@ -33,11 +51,52 @@ async function inspectPage(page, name) {
     }
   });
 
-  const response = await page.goto(base + "?live_qa=" + runId, {
-    waitUntil: "domcontentloaded",
-    timeout: 90000
-  });
-  assert(response && response.ok(), name + ": public Pages returned " + (response?.status() ?? "no response"));
+  let response = null;
+  let navigationError = null;
+  try {
+    response = await page.goto(base + "?live_qa=" + runId, {
+      waitUntil: "commit",
+      timeout: 45000
+    });
+  } catch (error) {
+    navigationError = error.message;
+  }
+  if (!response) {
+    const output = {
+      name, url:base, navigationError, navigationTrace, requestFailures,
+      pageErrors, consoleErrors, httpFailures, assertionFailures:[name + ": public Pages navigation did not receive a document response"]
+    };
+    fs.writeFileSync(path.join(artifactDir,name+"-navigation-report.json"),JSON.stringify(output,null,2));
+    console.log(JSON.stringify(output,null,2));
+    throw new Error(name + ": public Pages navigation failed before document commit: " + navigationError);
+  }
+  assert(response.ok(), name + ": public Pages returned HTTP " + response.status());
+  let domContentLoaded = true;
+  let domContentLoadedError = null;
+  try {
+    await page.waitForLoadState("domcontentloaded",{timeout:30000});
+  } catch (error) {
+    domContentLoaded = false;
+    domContentLoadedError = error.message;
+  }
+  if (!domContentLoaded) {
+    const documentState = await page.evaluate(() => ({
+      readyState:document.readyState,
+      title:document.title,
+      bodyText:(document.body?.innerText || "").slice(0,900),
+      scripts:[...document.scripts].filter(item=>item.src).map(item=>({src:item.src,async:item.async,defer:item.defer})),
+      resources:performance.getEntriesByType("resource").filter(item=>/github\.io|jsdelivr\.net|supabase\.co/.test(item.name)).map(item=>({name:item.name,duration:Math.round(item.duration),transferSize:item.transferSize,responseEnd:item.responseEnd}))
+    })).catch(error=>({evaluationError:error.message}));
+    const output = {
+      name,url:page.url(),documentState,domContentLoadedError,navigationTrace,requestFailures,
+      pageErrors,consoleErrors,httpFailures,
+      assertionFailures:[name + ": DOMContentLoaded did not fire within 30 seconds"]
+    };
+    await page.screenshot({path:path.join(artifactDir,name+"-navigation-failure.png"),fullPage:true}).catch(()=>{});
+    fs.writeFileSync(path.join(artifactDir,name+"-navigation-report.json"),JSON.stringify(output,null,2));
+    console.log(JSON.stringify(output,null,2));
+    throw new Error(name + ": DOMContentLoaded timeout; diagnostics saved to artifact");
+  }
 
   const assetBase = base.endsWith("/") ? base : base + "/";
   const [robotsResponse, sitemapResponse, faviconResponse, missingPageResponse] = await Promise.all([
@@ -513,6 +572,8 @@ async function inspectPage(page, name) {
     consoleErrors,
     assetFailures,
     httpFailures,
+    requestFailures,
+    navigationTrace,
     assertionFailures
   };
   fs.writeFileSync(path.join(artifactDir, name + "-report.json"), JSON.stringify(output, null, 2));
