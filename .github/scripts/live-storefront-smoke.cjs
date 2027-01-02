@@ -141,19 +141,49 @@ async function inspectPage(page, name) {
     window.sckProductsLoadState === "error", null, { timeout: 60000 });
   await page.waitForTimeout(1800);
 
-  const localeContentProbe = await page.evaluate(() => {
+  const localeContentProbe = await page.evaluate(async () => {
     const services = [...document.querySelectorAll("#sckHomeServiceStrip article")];
-    const checkoutHeadings = [...document.querySelectorAll("#sckCheckoutFormView h3")];
-    return {
-      services: services.length,
-      serviceLabelsPresent: services.every(card => Boolean(card.querySelector("b")?.textContent.trim()) &&
-        Boolean(card.querySelector("small")?.textContent.trim())),
-      checkoutHeadings: checkoutHeadings.length
-    };
+    const serviceLabelsPresent = services.every(card => Boolean(card.querySelector("b")?.textContent.trim()) &&
+      Boolean(card.querySelector("small")?.textContent.trim()));
+    const originalSession = localStorage.getItem("sck_auth_session");
+    const originalAuthRequest = window.authRequest;
+    const originalCart = JSON.parse(window.eval("JSON.stringify(cart)") || "{}");
+    const product = products.find(item => Number(item.stock ?? 1) > 0) || products[0];
+    if (!product) return {productFound:false,services:services.length,serviceLabelsPresent};
+    localStorage.setItem("sck_auth_session",JSON.stringify({
+      access_token:"qa-only-no-network-token",
+      user:{id:"00000000-0000-0000-0000-000000000001",email:"qa@example.invalid"}
+    }));
+    window.authRequest = async () => [];
+    window.eval("cart = " + JSON.stringify({[String(product.id)]:1}) + "; updateCart();");
+    try {
+      await window.checkout();
+      const overlay = document.querySelector("#sckCheckoutOverlay");
+      const checkoutHeadings = [...document.querySelectorAll("#sckCheckoutFormView h3")];
+      const result = {
+        productFound:true,
+        services:services.length,
+        serviceLabelsPresent,
+        checkoutOpened:Boolean(overlay?.classList.contains("is-open")),
+        checkoutHeadings:checkoutHeadings.length,
+        checkoutHeadingText:checkoutHeadings.map(node=>node.textContent.trim())
+      };
+      document.querySelector("#sckCheckoutClose")?.click();
+      return result;
+    } catch(error) {
+      return {productFound:true,services:services.length,serviceLabelsPresent,error:error?.message||String(error)};
+    } finally {
+      document.querySelector("#sckCheckoutClose")?.click();
+      window.authRequest = originalAuthRequest;
+      window.eval("cart = " + JSON.stringify(originalCart) + "; updateCart();");
+      if (originalSession === null) localStorage.removeItem("sck_auth_session");
+      else localStorage.setItem("sck_auth_session",originalSession);
+    }
   });
-  assert(localeContentProbe.services === 3 && localeContentProbe.serviceLabelsPresent &&
+  assert(localeContentProbe.productFound && localeContentProbe.services === 3 &&
+         localeContentProbe.serviceLabelsPresent && localeContentProbe.checkoutOpened &&
          localeContentProbe.checkoutHeadings === 2,
-    name + ": locale targets are not mounted as expected: " + JSON.stringify(localeContentProbe));
+    name + ": service/checkout translation targets failed to render: " + JSON.stringify(localeContentProbe));
 
   const localeObserverProbe = await page.evaluate(async () => {
     const brandBefore = document.querySelector(".logo b")?.textContent?.trim() || "";
