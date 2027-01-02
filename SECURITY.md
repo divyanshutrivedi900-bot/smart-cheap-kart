@@ -22,5 +22,21 @@ These are defense-in-depth browser controls, not a guarantee against compromise.
 9. Configure database backups and test restoration. Review Supabase Auth, database, and hosting logs.
 10. Use a custom domain/CDN or server-side host when ready to configure response security headers, WAF/bot protection, and monitoring.
 
-## Current limitations
-The current checkout is browser-driven and submits item prices and totals from the client. It is not production-safe for paid orders until server-side/database-side price calculation and the policies above are implemented and tested. The Shopping Helper is a local catalogue helper, not an AI service.
+## Verified application architecture (2027-01-02)
+- Storefront is hosted as a static GitHub Pages site; browser code and the Supabase publishable key are public by design.
+- Customer email/password, Google OAuth and phone OTP use the Supabase Auth JavaScript SDK with PKCE and automatic token refresh. Google and SMS providers still require configuration in the Supabase Auth dashboard; UI presence alone does not mean those providers are active.
+- Product listing is public-read for active products. Product image uploads require an authenticated admin identity and update the product row only after Storage upload succeeds.
+- Checkout collects delivery details in the browser but sends only product IDs and quantities to the `place_order_secure` database function. The function verifies the authenticated user, validates the cart and delivery fields, reads current prices, locks product rows, checks/decrements stock, and stores the resulting server-calculated order total.
+- The current payment method is Cash on Delivery. There is no online payment gateway or payment webhook integration yet; WhatsApp is a separate order-confirmation handoff.
+- GitHub Pages does not provide configurable HTTP response headers through this HTML file. The HTML meta CSP is defense-in-depth and cannot replace server-set headers such as HSTS, frame-ancestors, and X-Content-Type-Options.
+
+## Remaining before production launch
+1. Configure and test Google OAuth client credentials and the exact allowed Supabase redirect URL.
+2. Configure an SMS provider, enable Phone Auth, check India's TRAI DLT requirements, and test OTP rate limits/CAPTCHA.
+3. Enable leaked-password protection and consider MFA for administrator accounts.
+4. Add an online payment provider only when its hosted checkout and server-verified webhook can be implemented. Never mark an order paid from a browser return URL.
+5. Upload a verified product photo for every active product; the Premium Wireless Earbuds record currently has an empty `image_url`.
+6. Add an external backup/restore runbook, monitoring and a hosting/CDN layer for response security headers and WAF/bot protections.
+7. Perform authenticated end-to-end checks for email login, OAuth, SMS OTP, order creation, stock decrement, shipment transitions, refunds/returns, and admin/customer permission boundaries.
+
+The Shopping Helper is a local catalogue helper, not an AI service.
