@@ -216,7 +216,7 @@
     section.id = "sckAccountPreferences";
     section.className = "sck-ac-section sck-ac-preferences";
     section.setAttribute("aria-label","Account preferences and accessibility");
-    section.innerHTML = \
+    section.innerHTML =
       '<div class="sck-ac-section-head"><div><h3 id="sckPrefHeading">Preferences & accessibility</h3><p id="sckPrefDescription">Choose your language, appearance, text size and voice.</p></div><span class="sck-ac-icon" aria-hidden="true">⚙️</span></div>' +
       '<div class="sck-pref-grid">' +
       '<label class="sck-ac-field" for="sckPrefLanguage"><span id="sckPrefLanguageLabel">Account language</span><select id="sckPrefLanguage"><option value="hi">हिन्दी</option><option value="en">English</option></select></label>' +
