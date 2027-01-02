@@ -20,19 +20,20 @@ jobs:
       - name: Wait for GitHub Pages deployment
         env:
           SCK_BASE_URL: https://divyanshutrivedi900-bot.github.io/smart-cheap-kart/
+          SCK_EXPECTED_BUILD_MARKER: sck-2027-01-02-admin-polish-08
         run: |
           set -euo pipefail
-          for attempt in $(seq 1 18); do
-            status="$(curl --location --silent --show-error --connect-timeout 5 --max-time 8 --output /tmp/sck-pages.html --write-out '%{http_code}' "$SCK_BASE_URL" 2>/tmp/sck-curl-error || true)"
-            if [ "$status" = "200" ] && grep -Fq '<meta name="sck-build-marker" content="sck-2027-01-02-desktop-nav-fix-06">' /tmp/sck-pages.html; then
-              echo "GitHub Pages is serving the expected build sck-2027-01-02-desktop-nav-fix-06 (HTTP 200)."
+          for attempt in $(seq 1 30); do
+            status="$(curl --location --silent --show-error --connect-timeout 5 --max-time 8 --header 'Cache-Control: no-cache' --output /tmp/sck-pages.html --write-out '%{http_code}' "${SCK_BASE_URL}?qa_ready=${GITHUB_SHA}" 2>/tmp/sck-curl-error || true)"
+            if [ "$status" = "200" ] && grep -Fq "$SCK_EXPECTED_BUILD_MARKER" /tmp/sck-pages.html; then
+              echo "GitHub Pages is serving expected build ${SCK_EXPECTED_BUILD_MARKER} (HTTP 200)."
               exit 0
             fi
-            echo "Pages not ready yet (attempt $attempt/18; HTTP ${status:-no-response})."
+            echo "Pages not ready yet (attempt $attempt/30; HTTP ${status:-no-response}; expected marker: ${SCK_EXPECTED_BUILD_MARKER})."
             if [ -s /tmp/sck-curl-error ]; then cat /tmp/sck-curl-error; fi
-            sleep 7
+            sleep 5
           done
-          echo "GitHub Pages did not become reachable within the readiness window." >&2
+          echo "GitHub Pages did not serve the expected build marker within the readiness window." >&2
           exit 1
       - name: Checkout source
         uses: actions/checkout@v4
