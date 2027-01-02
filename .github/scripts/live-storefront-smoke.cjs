@@ -185,7 +185,7 @@ async function inspectPage(page, name) {
       readAloudButton: visible($("#sckPrefReadAloud")),
       stopVoiceButton: visible($("#sckPrefStopVoice")),
       phoneOtpUnavailableNote: visible($("#sckAcPhoneUnavailableNote")),
-      phoneOtpInputHidden: Boolean($("#sckAcPhoneNumber")?.hidden),
+      phoneOtpInputHidden: Boolean($("#sckAcPhoneNumber")?.closest("label")?.hidden),
       phoneOtpButtonHidden: Boolean($("#sckAcSendPhoneOtp")?.hidden),
       adminCardHidden: Boolean($("#sckAcAdmin")?.hidden),
       welcomeCardHidden: Boolean($("#sckAcWelcome")?.hidden),
