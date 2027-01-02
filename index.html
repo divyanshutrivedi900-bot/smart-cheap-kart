@@ -66,7 +66,51 @@ function changeQty(id,n){cart[id]+=n;if(cart[id]<=0)delete cart[id];updateCart()
 function updateCart(){let es=Object.entries(cart);let count=es.reduce((s,[id,n])=>s+n,0);document.getElementById("cartCount").textContent=count;document.getElementById("statCart").textContent=count;document.getElementById("cartItems").innerHTML=es.map(([id,n])=>{let p=products.find(x=>x.id==id);return p?`<div class="cartline"><span>${p.emoji} ${esc(p.name)}<br><b>₹${p.price*n}</b></span><span class="qty"><button onclick="changeQty('${id}',-1)">−</button> ${n} <button onclick="changeQty('${id}',1)">+</button></span></div>`:""}).join("")||"<p>Your cart is empty.</p>";let total=es.reduce((s,[id,n])=>s+(products.find(p=>p.id==id)?.price||0)*n,0);document.getElementById("cartTotal").textContent="Total: ₹"+total}
 function toggleCart(){let e=document.getElementById("cartPanel");e.style.display=e.style.display==="block"?"none":"block";updateCart()}
 async function toggleAdmin(){const e=document.getElementById("adminPanel");if(e.style.display==="block"){e.style.display="none";return}const s=JSON.parse(localStorage.getItem("sck_auth_session")||"null");if(!s?.access_token||!s?.user?.id){toggleAccount();authMessage("Admin access ke liye pehle apne registered email se Login karein.");return}try{const rows=await authRequest("/rest/v1/admin_users?user_id=eq."+encodeURIComponent(s.user.id)+"&select=user_id",null,"GET",s.access_token);if(!Array.isArray(rows)||!rows.length){alert("Access denied: yeh account Admin list mein nahi hai.");return}authSession=s;e.style.display="block";await loadAdminOrders();renderAdmin();e.scrollIntoView({behavior:"smooth",block:"start"})}catch(err){alert("Admin verification failed: "+err.message)}}
-async function addProduct(){const name=document.getElementById("pname").value.trim(),price=Number(document.getElementById("pprice").value),category=document.getElementById("pcat").value,description=document.getElementById("pdesc").value.trim()||"Smart choice",imageUrl=document.getElementById("pimage").value.trim();const s=JSON.parse(localStorage.getItem("sck_auth_session")||"null");if(!name||price<=0){alert("Product name aur valid price bharein.");return}if(imageUrl&&!/^https?:\/\//i.test(imageUrl)){alert("Product image ke liye https:// se shuru hone wala valid image URL daalein.");return}try{await authRequest("/rest/v1/products",{name,category,price,description,image_url:imageUrl||null,stock:10,is_active:true},"POST",s.access_token);["pname","pprice","pold","pemoji","pimage","pdesc"].forEach(id=>document.getElementById(id).value="");await loadSupabaseProducts();renderAdmin();alert("Product Supabase database mein add ho gaya.")}catch(e){alert("Product add nahi hua: "+e.message)}}
+async function addProduct(){
+  const name=document.getElementById("pname")?.value.trim()||"";
+  const price=Number(document.getElementById("pprice")?.value);
+  const oldPriceInput=document.getElementById("pold")?.value.trim()||"";
+  const oldPrice=oldPriceInput===""?null:Number(oldPriceInput);
+  const category=document.getElementById("pcat")?.value||"";
+  const description=document.getElementById("pdesc")?.value.trim()||"Smart choice";
+  const imageUrl=document.getElementById("pimage")?.value.trim()||"";
+  const stockInput=document.getElementById("pstock")?.value;
+  const stock=stockInput===undefined||stockInput===""?10:Number(stockInput);
+  let s=null;
+  try{s=JSON.parse(localStorage.getItem("sck_auth_session")||"null")}catch(_){}
+  if(!s?.access_token||!s?.user?.id){alert("Product add karne se pehle Admin account mein login karein.");return}
+  if(name.length<2||name.length>160||!Number.isFinite(price)||price<=0){
+    alert("Product name (2–160 characters) aur valid price enter karein.");return;
+  }
+  if(!category){alert("Product category select karein.");return}
+  if(oldPrice!==null&&(!Number.isFinite(oldPrice)||oldPrice<=price)){
+    alert("Old price blank rakhein ya current price se zyada enter karein.");return;
+  }
+  if(!Number.isInteger(stock)||stock<0){
+    alert("Opening stock 0 ya usse bada poora number hona chahiye.");return;
+  }
+  if(imageUrl){
+    try{if(new URL(imageUrl).protocol!=="https:")throw new Error("https required")}
+    catch(_){alert("Product image ke liye valid HTTPS image URL ya Admin image uploader use karein.");return}
+  }
+  const button=document.querySelector('#adminPanel button[onclick="addProduct()"]');
+  if(button){button.disabled=true;button.textContent="Saving product…"}
+  try{
+    await authRequest("/rest/v1/products",{
+      name,category,price,old_price:oldPrice,description,
+      image_url:imageUrl||null,stock,is_active:true
+    },"POST",s.access_token);
+    ["pname","pprice","pold","pemoji","pimage","pdesc"].forEach(id=>{const node=document.getElementById(id);if(node)node.value=""});
+    const stockNode=document.getElementById("pstock");if(stockNode)stockNode.value="10";
+    const imageFile=document.getElementById("sckImageFile");if(imageFile)imageFile.value="";
+    await loadSupabaseProducts();renderAdmin();
+    alert("Product details, old price aur opening stock database mein save ho gaye.");
+  }catch(e){
+    alert("Product add nahi hua: "+(e.message||"Unknown error"));
+  }finally{
+    if(button){button.disabled=false;button.textContent="+ Add product"}
+  }
+}
 async function deleteProduct(id){if(!confirm("Is product ko database se delete karein?"))return;const s=JSON.parse(localStorage.getItem("sck_auth_session")||"null");try{await authRequest("/rest/v1/products?id=eq."+encodeURIComponent(id),null,"DELETE",s.access_token);delete cart[id];await loadSupabaseProducts();renderAdmin();updateCart()}catch(e){alert("Delete failed: "+e.message)}}
 async function editPrice(id){const p=products.find(x=>x.id===id);if(!p)return;const v=prompt("New price in ₹",p.price);if(v===null||Number(v)<=0)return;const s=JSON.parse(localStorage.getItem("sck_auth_session")||"null");try{await authRequest("/rest/v1/products?id=eq."+encodeURIComponent(id),{price:Number(v)},"PATCH",s.access_token);await loadSupabaseProducts();renderAdmin()}catch(e){alert("Price update failed: "+e.message)}}
 function renderAdmin(){document.getElementById("statProducts").textContent=products.length;document.getElementById("statOrders").textContent=orders.length;document.getElementById("adminProducts").innerHTML=products.map(p=>`<div class="adminItem"><span>${p.emoji||"🛍️"} <b>${esc(p.name)}</b><br><span class="muted small">${esc(p.cat||"")} · ₹${p.price}</span></span><span><button class="btn light small" onclick="editPrice('${p.id}')">Edit price</button> <button class="danger" onclick="deleteProduct('${p.id}')">Delete</button></span></div>`).join("")||"No products yet.";}
