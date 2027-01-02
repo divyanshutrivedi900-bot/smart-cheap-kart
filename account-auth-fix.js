@@ -173,7 +173,7 @@
         try { return await prior(path, body, method, token); }
         catch (error) {
           const message = String(error?.message || error);
-          const isSessionExpired = /login session expire ho gaya|session refresh response invalid|invalid refresh token|refresh token.*(expired|invalid|not found)|\b401\b|unauthorized|bad_jwt|invalid jwt|jwt expired|invalid claim/i.test(message);
+          const isSessionExpired = /login session expire ho gaya|session refresh response invalid|invalid refresh token|refresh token.*(expired|invalid|not found)|bad_jwt|invalid jwt|jwt expired|invalid claim|token is expired/i.test(message);
           const authPasswordAttempt = String(path || "").includes("/auth/v1/token?grant_type=password");
           if (isSessionExpired && !authPasswordAttempt) clearBrokenSession(message);
           throw error;
