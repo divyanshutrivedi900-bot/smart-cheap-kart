@@ -148,7 +148,7 @@ function refreshAuthUI(){
 if(sckSupabase){
   sckSupabase.auth.onAuthStateChange((event,session)=>{
     authSession=session||null;
-    queueMicrotask(()=>{
+    setTimeout(()=>{
       document.dispatchEvent(new CustomEvent("sck:auth-session-changed",{detail:{event}}));
       if(typeof window.refreshAuthUI==="function")window.refreshAuthUI();
       if(typeof window.sckRefreshAccount==="function")window.sckRefreshAccount();
