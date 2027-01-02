@@ -77,6 +77,7 @@ async function inspectPage(page, name) {
         emailLogin: $("#sckAcLogin") !== null,
         emailSignup: $("#sckAcSignup") !== null
       },
+      checkoutExperience: typeof window.sckOpenCheckout === "function",
       productCards: cards.length,
       productNames: cards.map(card => card.querySelector("h3")?.textContent?.trim()),
       legacyControls: {
@@ -129,6 +130,7 @@ async function inspectPage(page, name) {
          report.authControls.emailLogin &&
          report.authControls.emailSignup,
     name + ": Google, mobile OTP or email login controls are missing");
+  assert(report.checkoutExperience, name + ": secure checkout experience did not load");
   assert(report.productCards > 0, name + ": no real product cards rendered");
   assert(report.legacyControls.oldFilterToolbar === false &&
          report.legacyControls.oldFilterButton === false &&
