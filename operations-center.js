@@ -15,7 +15,7 @@ async function api(path,opts={}){
  if(!customHeaders)return window.authRequest("/rest/v1/"+path,body,method,s.access_token);
  const send=token=>fetch(BASE+"/rest/v1/"+path,{
   method,
-  headers:{apikey:KEY,Authorization:"Bearer "+token,"Content-Type":"application/json",...opts.headers},
+  headers:{apikey:KEY,Authorization:"Bearer "+token,"Content-Type":"application/json",...(window.sckAdminDeviceHeaders?window.sckAdminDeviceHeaders(token):{}),...opts.headers},
   ...(body===null?{}:{body:JSON.stringify(body)})
  });
  let response=await send(s.access_token);

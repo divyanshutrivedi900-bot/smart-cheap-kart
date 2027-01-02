@@ -166,8 +166,8 @@
     });
     $("sckAcRefreshOrders").addEventListener("click", loadOrders);
     $("sckAcOpenAdmin").addEventListener("click", () => {
-      if (!isAdmin) {
-        alert("Admin access verify nahi hua. Sirf authorized admin account allowed hai.");
+      if (!window.SCK_ADMIN_SECURE) {
+        alert("Admin dashboard ke liye MFA aur registered browser verification zaroori hai.");
         return;
       }
       window.toggleAdmin?.();
@@ -280,8 +280,12 @@
       const activeSession = getSession();
       if (checkId !== roleCheckSequence || !activeSession ||
           String(activeSession.user.id) !== userId) return false;
-      isAdmin = Array.isArray(rows) &&
-        rows.some(row => String(row.user_id) === userId);
+      isAdmin = Array.isArray(rows) && rows.some(row => String(row.user_id) === userId);
+      window.SCK_ADMIN_MEMBERSHIP=isAdmin;
+      window.SCK_ADMIN_USER_ID=isAdmin?userId:"";
+      if(isAdmin){try{localStorage.setItem("sck_admin_uid",userId)}catch(_){}}
+      if(isAdmin){try{const gate=await window.authRequest("/rest/v1/rpc/admin_verify_access",{},"POST",session.access_token);window.SCK_ADMIN_SECURE=gate===true||gate?.admin_verify_access===true;}catch(_){window.SCK_ADMIN_SECURE=false;}}
+      else window.SCK_ADMIN_SECURE=false;
     } catch (_) {
       isAdmin = false;
     }
@@ -292,11 +296,12 @@
       isAdmin = false;
       return false;
     }
-    window.__SCK_IS_ADMIN = isAdmin;
+    window.__SCK_IS_ADMIN = Boolean(isAdmin&&window.SCK_ADMIN_SECURE);
     $("sckAcAdmin").hidden = !isAdmin;
     $("sckAcRole").textContent = isAdmin
-      ? "Customer account · Administrator"
+      ? (window.SCK_ADMIN_SECURE?"Customer account · Administrator":"Administrator · security setup required")
       : "Customer account";
+    const openAdmin=$("sckAcOpenAdmin");if(openAdmin){openAdmin.disabled=!window.SCK_ADMIN_SECURE;openAdmin.textContent=window.SCK_ADMIN_SECURE?"Open Admin Dashboard":"Complete Admin Security Setup";}
     return isAdmin;
   }
 

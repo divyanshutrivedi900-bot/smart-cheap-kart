@@ -111,11 +111,16 @@
       return;
     }
 
-    if(window.SCK_CUSTOMER_MODE&&window.SCK_CUSTOMER_STARTUP_USER_ID===String(session.user.id))isAdmin=false;
+    let adminMember=false;
+    if(window.SCK_CUSTOMER_MODE&&window.SCK_CUSTOMER_STARTUP_USER_ID===String(session.user.id))adminMember=false;
     else{try{
       const rows=await window.authRequest("/rest/v1/admin_users?user_id=eq."+encodeURIComponent(session.user.id)+"&select=user_id",null,"GET",session.access_token);
-      isAdmin=Array.isArray(rows)&&rows.some(row=>String(row.user_id)===String(session.user.id));
-    }catch(_){isAdmin=false;}}
+      adminMember=Array.isArray(rows)&&rows.some(row=>String(row.user_id)===String(session.user.id));
+    }catch(_){adminMember=false;}}
+    window.SCK_ADMIN_MEMBERSHIP=adminMember;
+    window.SCK_ADMIN_SECURE=false;
+    isAdmin=false;
+    if(adminMember&&!window.SCK_CUSTOMER_MODE){try{const gate=await window.authRequest("/rest/v1/rpc/admin_verify_access",{}, "POST",session.access_token);isAdmin=gate===true||gate?.admin_verify_access===true;window.SCK_ADMIN_SECURE=isAdmin;}catch(_){isAdmin=false;}}
     if(run!==accountSyncRun)return;
     if(window.SCK_CUSTOMER_MODE&&isAdmin){
       try{await window.sckSupabase?.auth?.signOut({scope:"local"})}catch(_){}
@@ -131,7 +136,7 @@
     }
     if(window.SCK_CUSTOMER_MODE)document.documentElement.classList.add("sck-customer-authenticated");
     window.__SCK_IS_ADMIN = isAdmin;
-    document.dispatchEvent(new CustomEvent("sck:role-updated", {detail:{isAdmin}}));
+    document.dispatchEvent(new CustomEvent("sck:role-updated", {detail:{isAdmin,isAdminMembership:adminMember}}));
     if(adminButton){const showAdmin=isAdmin&&!window.SCK_CUSTOMER_MODE;adminButton.style.display=showAdmin?"":"none";adminButton.setAttribute("aria-hidden",showAdmin?"false":"true");}
     updateAccountSummary(session,isAdmin&&!window.SCK_CUSTOMER_MODE);
     updateBottomAccount(session);

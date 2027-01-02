@@ -150,6 +150,7 @@
       const customerAuthenticated=document.documentElement.classList.contains("sck-customer-authenticated");
       if(target==="admin"||(!customerAuthenticated&&target!=="account"))target="account";
     }
+    if(target==="admin"&&!window.SCK_ADMIN_SECURE)target="account";
     mountPages();
     const map = {
       home: "sckViewHome",
