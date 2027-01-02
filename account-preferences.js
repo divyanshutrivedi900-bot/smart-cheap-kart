@@ -215,6 +215,10 @@
     }
     setButtonText("sckPrefReadAloud",t("🔊 Read account aloud","🔊 अकाउंट पढ़कर सुनाएँ"));
     setButtonText("sckPrefStopVoice",t("Stop voice","आवाज़ रोकें"));
+    const scopeNote = $("sckPrefScopeNote");
+    const voiceNote = $("sckPrefVoiceNote");
+    if (scopeNote) scopeNote.textContent = t("Language currently applies to Account and key Home labels; other pages are still being translated.","भाषा अभी Account और Home के मुख्य labels पर लागू है; बाकी pages का अनुवाद जारी है।");
+    if (voiceNote) voiceNote.textContent = t("Read-aloud uses a voice available in your browser or on this device.","पढ़कर सुनाने के लिए आपके ब्राउज़र या डिवाइस में उपलब्ध आवाज़ इस्तेमाल होगी।");
     const status = $("sckPrefStatus");
     if (status && !status.dataset.userMessage) status.textContent = t("Preferences are saved on this device.","पसंद इस डिवाइस पर सेव होती हैं।");
     if ($("sckAcPhoneUnavailableNote")) $("sckAcPhoneUnavailableNote").textContent =
@@ -333,6 +337,8 @@
       '<label class="sck-ac-field" for="sckPrefTheme"><span id="sckPrefThemeLabel">Appearance</span><select id="sckPrefTheme"><option value="system">Device setting</option><option value="light">Light</option><option value="dark">Dark</option></select></label>' +
       '<label class="sck-ac-field" for="sckPrefTextSize"><span id="sckPrefTextLabel">Text size</span><select id="sckPrefTextSize"><option value="normal">Normal</option><option value="large">Large</option></select></label>' +
       '</div><div class="sck-pref-voice"><button type="button" class="sck-ac-primary" id="sckPrefReadAloud">🔊 Read account aloud</button><button type="button" class="sck-ac-secondary" id="sckPrefStopVoice">Stop voice</button></div>' +
+      '<p id="sckPrefScopeNote" class="sck-ac-muted sck-pref-footnote">Language currently applies to Account and key Home labels; other pages are still being translated.</p>' +
+      '<p id="sckPrefVoiceNote" class="sck-ac-muted sck-pref-footnote">Read-aloud uses a voice available in your browser or on this device.</p>' +
       '<p id="sckPrefStatus" class="sck-ac-muted" role="status" aria-live="polite">Preferences are saved on this device.</p>';
     member.insertAdjacentElement("beforebegin",section);
     $("sckPrefLanguage").addEventListener("change",() => {
