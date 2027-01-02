@@ -50,7 +50,7 @@
     heading.style.margin = "0 0 6px";
     const help = document.createElement("p");
     help.className = "muted";
-    help.textContent = "Spreadsheet se 1–100 products ek saath import karein. Required columns: name, category, price. Optional: old_price, description, image_url, stock (default 10).";
+    help.textContent = "Spreadsheet se 1–100 products ek saath import karein. Required columns: name, category, price. Optional: old_price (enter only the verified lowest price in the previous 30 days; otherwise leave blank), description, image_url, stock (default 10).";
     const actions = document.createElement("div");
     actions.style.cssText = "display:flex;gap:8px;flex-wrap:wrap;align-items:center";
     const fileLabel = document.createElement("label");
