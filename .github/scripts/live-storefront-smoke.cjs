@@ -178,8 +178,16 @@ async function inspectPage(page, name) {
     const url = "https://lxuvisuylgtxnhplwjgc.supabase.co/rest/v1/campaigns?select=id&is_enabled=eq.true&starts_at=lte." +
       encodeURIComponent(now) + "&ends_at=gt." + encodeURIComponent(now) + "&order=starts_at.desc&limit=1";
     const key = "sb_publishable_vpwfZ5c1-yXoQ0jMZVvxcA_2dbZjF0m";
-    const response = await fetch(url, { headers: { apikey: key } });
-    return { status: response.status, ok: response.ok, body: (await response.text()).slice(0, 500) };
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 8000);
+    try {
+      const response = await fetch(url, { headers: { apikey: key }, signal: controller.signal });
+      return { status: response.status, ok: response.ok, body: (await response.text()).slice(0, 500) };
+    } catch (error) {
+      return { status: 0, ok: false, error: error?.name || error?.message || String(error) };
+    } finally {
+      clearTimeout(timeoutId);
+    }
   });
   assert(campaignProbe.ok, name + ": public active-campaign query failed: " + JSON.stringify(campaignProbe));
 

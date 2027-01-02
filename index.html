@@ -3,7 +3,7 @@
 <title>Smart Cheap Kart | Smart Shopping, Better Savings</title>
 <meta name="description" content="Smart Cheap Kart पर उपलब्ध electronics और shopping products देखें। Product details, stock availability और Cash on Delivery checkout का अनुभव लें।">
 <meta name="application-name" content="Smart Cheap Kart">
-<meta name="sck-build-marker" content="sck-2027-01-02-auth-refresh-01">
+<meta name="sck-build-marker" content="sck-2027-01-02-fast-load-01">
 <meta name="theme-color" content="#171b35">
 <meta name="color-scheme" content="light">
 <link rel="canonical" href="https://divyanshutrivedi900-bot.github.io/smart-cheap-kart/">
@@ -41,6 +41,16 @@ html.sck-booting,html.sck-booting body{overflow:hidden}
 </style><link rel="stylesheet" href="premium-store.css?v=4"><link rel="stylesheet" href="home-discovery.css?v=4"><link rel="stylesheet" href="product-reviews.css?v=1"><link rel="stylesheet" href="catalog-experience.css?v=1">
 </head><body>
 <div id="sckSplash" role="status" aria-label="Smart Cheap Kart is loading"><div class="sck-splash-brand"><div class="sck-splash-mark">SK</div><b>SMART <span>CHEAP</span> KART</b><small>Shop smart. Save more.</small><i></i></div></div>
+<script>
+window.setTimeout(function(){
+  document.documentElement.classList.remove("sck-booting");
+  var splash=document.getElementById("sckSplash");
+  if(splash){
+    splash.classList.add("sck-splash-hide");
+    window.setTimeout(function(){splash.remove();},420);
+  }
+},1500);
+</script>
 <div class="top">🎉 Smart deals, everyday savings · Welcome to Smart Cheap Kart</div>
 <header class="head"><div class="bar"><div class="logo">SMART <b>CHEAP</b> KART</div><div class="search"><input id="search" type="search" aria-label="प्रोडक्ट खोजें" placeholder="प्रोडक्ट या कैटेगरी खोजें..." oninput="renderProducts()"></div><button class="btn dark" onclick="toggleCart()">🛒 Cart <span id="cartCount">0</span></button><button id="accountHeaderBtn" class="btn light" onclick="toggleAccount()">Login / Account</button><button id="adminHeaderBtn" class="btn light" style="display:none" onclick="toggleAdmin()" aria-hidden="true">🛡 Admin Panel</button></div></header>
 <main class="wrap">
@@ -466,8 +476,10 @@ async function loadSupabaseProducts(){
   window.sckProductsLoadState = "loading";
   const url="https://lxuvisuylgtxnhplwjgc.supabase.co/rest/v1/products?select=id,name,description,price,old_price,category,image_url,gallery_images,stock,is_active,created_at&is_active=eq.true";
   const key="sb_publishable_vpwfZ5c1-yXoQ0jMZVvxcA_2dbZjF0m";
+  const controller=new AbortController();
+  const timeoutId=window.setTimeout(()=>controller.abort(),8000);
   try{
-    const response=await fetch(url,{headers:{apikey:key}});
+    const response=await fetch(url,{headers:{apikey:key},signal:controller.signal});
     if(!response.ok)throw new Error("Supabase error: "+response.status);
     const data=await response.json();
     const liveProducts=Array.isArray(data)?data.filter(p=>!/^test product$/i.test(String(p.name||"").trim())&&!/demo product/i.test(String(p.name||""))):[];
@@ -483,15 +495,18 @@ async function loadSupabaseProducts(){
     return liveProducts;
   }catch(error){
     products.splice(0,products.length);window.sckProductsLoadState="error";
+    if(error?.name==="AbortError")error=new Error("Catalogue request timed out after 8 seconds. Please retry.");
     console.error("Store catalogue failed to load:",error);
     window.renderProducts?.();
     const count=document.getElementById("resultCount");if(count)count.textContent="Catalogue unavailable";
     return [];
+  }finally{
+    window.clearTimeout(timeoutId);
   }
 }
 
 loadSupabaseProducts();
-</script><script src="operations-center.js?v=9"></script>
-<script src="product-image-upload.js?v=3"></script><script src="store-upgrade.js?v=2"></script><script src="customer-orders.js?v=4"></script><script src="inventory-admin.js?v=8"></script><script src="app-shell.js?v=5"></script><script src="marketplace-ui.js?v=5"></script><script src="account-auth-fix.js?v=4"></script><script src="account-console.js?v=7"></script><script src="account-preferences.js?v=5"></script><script src="site-navigation.js?v=6"></script><script src="shopping-ux.js?v=2"></script><script src="home-discovery.js?v=5"></script><script src="india-locales.js?v=6"></script><script src="product-reviews.js?v=1"></script><script src="catalog-experience.js?v=4"></script>
-<script src="checkout-experience.js?v=5"></script>
+</script><script src="operations-center.js?v=9" defer></script>
+<script src="product-image-upload.js?v=3" defer></script><script src="store-upgrade.js?v=2" defer></script><script src="customer-orders.js?v=4" defer></script><script src="inventory-admin.js?v=8" defer></script><script src="app-shell.js?v=5" defer></script><script src="marketplace-ui.js?v=5" defer></script><script src="account-auth-fix.js?v=4" defer></script><script src="account-console.js?v=7" defer></script><script src="account-preferences.js?v=5" defer></script><script src="site-navigation.js?v=6" defer></script><script src="shopping-ux.js?v=2" defer></script><script src="home-discovery.js?v=5" defer></script><script src="india-locales.js?v=6" defer></script><script src="product-reviews.js?v=1" defer></script><script src="catalog-experience.js?v=4" defer></script>
+<script src="checkout-experience.js?v=5" defer></script>
 </body></html>
