@@ -113,6 +113,13 @@ async function inspectPage(page, name) {
         linkedMethodsStatus: $("#sckAcLinkedMethods") !== null
       },
       checkoutExperience: typeof window.sckOpenCheckout === "function",
+      homeExperience: {
+        picksVisible: Boolean($("#sckHomePicks") && !$("#sckHomePicks").hidden),
+        featuredProducts: $$("#sckHomeProductRail .sck-home-product").length,
+        serviceStrip: $("#sckHomeServiceStrip") !== null,
+        serviceCards: $$("#sckHomeServiceStrip article").length,
+        legacyWhatsAppOrderClaim: [...document.querySelectorAll(".trustbar b")].some(node => /WhatsApp Order/i.test(node.textContent))
+      },
       productCards: cards.length,
       productNames: cards.map(card => card.querySelector("h3")?.textContent?.trim()),
       legacyControls: {
@@ -164,6 +171,93 @@ async function inspectPage(page, name) {
     };
   });
 
+  await page.locator("#sckMainBottomBar button[data-tab='account']").click();
+  await page.waitForTimeout(350);
+  const guestAccountProbe = await page.evaluate(() => {
+    const $ = selector => document.querySelector(selector);
+    const visible = node => Boolean(node && !node.hidden && node.getClientRects().length);
+    const pref = $("#sckAccountPreferences");
+    return {
+      preferencesVisible: visible(pref),
+      languageControl: visible($("#sckPrefLanguage")),
+      themeControl: visible($("#sckPrefTheme")),
+      textSizeControl: visible($("#sckPrefTextSize")),
+      readAloudButton: visible($("#sckPrefReadAloud")),
+      stopVoiceButton: visible($("#sckPrefStopVoice")),
+      phoneOtpUnavailableNote: visible($("#sckAcPhoneUnavailableNote")),
+      phoneOtpInputHidden: Boolean($("#sckAcPhoneNumber")?.hidden),
+      phoneOtpButtonHidden: Boolean($("#sckAcSendPhoneOtp")?.hidden),
+      adminCardHidden: Boolean($("#sckAcAdmin")?.hidden),
+      welcomeCardHidden: Boolean($("#sckAcWelcome")?.hidden),
+      roleText: $("#sckAcRole")?.textContent || "",
+      accountOverflow: Boolean(pref && pref.scrollWidth > pref.clientWidth + 4)
+    };
+  });
+  assert(guestAccountProbe.preferencesVisible &&
+         guestAccountProbe.languageControl &&
+         guestAccountProbe.themeControl &&
+         guestAccountProbe.textSizeControl &&
+         guestAccountProbe.readAloudButton &&
+         guestAccountProbe.stopVoiceButton,
+    name + ": Account preferences/accessibility controls are missing: " + JSON.stringify(guestAccountProbe));
+  assert(guestAccountProbe.phoneOtpUnavailableNote &&
+         guestAccountProbe.phoneOtpInputHidden &&
+         guestAccountProbe.phoneOtpButtonHidden,
+    name + ": disabled SMS provider is still presented as an available phone OTP option");
+  assert(guestAccountProbe.adminCardHidden &&
+         guestAccountProbe.welcomeCardHidden &&
+         !/Administrator/i.test(guestAccountProbe.roleText),
+    name + ": unauthenticated customer view exposed an Admin role/card");
+  assert(!guestAccountProbe.accountOverflow,
+    name + ": Account preferences panel overflows its container");
+
+  await page.locator("#sckPrefLanguage").selectOption("en");
+  const englishPreference = await page.evaluate(() => ({
+    language: document.documentElement.lang,
+    subtitle: document.querySelector("#sckAcSubtitle")?.textContent || "",
+    hero: document.querySelector(".hero h1")?.textContent || ""
+  }));
+  assert(englishPreference.language === "en" &&
+         /Manage your profile/i.test(englishPreference.subtitle) &&
+         /Shop smart/i.test(englishPreference.hero),
+    name + ": English preference did not apply to Account and Home");
+  await page.locator("#sckPrefTheme").selectOption("dark");
+  await page.locator("#sckPrefTextSize").selectOption("large");
+  const accessibilityPreference = await page.evaluate(() => ({
+    dark: document.body.classList.contains("sck-dark-mode"),
+    large: document.body.classList.contains("sck-large-text")
+  }));
+  assert(accessibilityPreference.dark && accessibilityPreference.large,
+    name + ": dark theme or large text preference failed");
+  await page.locator("#sckPrefTheme").selectOption("system");
+  await page.locator("#sckPrefTextSize").selectOption("normal");
+  await page.locator("#sckPrefLanguage").selectOption("hi");
+
+  const operationsSource = fs.readFileSync(path.join(process.cwd(),"operations-center.js"),"utf8");
+  const checkoutSource = fs.readFileSync(path.join(process.cwd(),"checkout-experience.js"),"utf8");
+  const accountSource = fs.readFileSync(path.join(process.cwd(),"account-console.js"),"utf8");
+  const prefsSource = fs.readFileSync(path.join(process.cwd(),"account-preferences.js"),"utf8");
+  const orderSource = fs.readFileSync(path.join(process.cwd(),"customer-orders.js"),"utf8");
+  assert(operationsSource.includes('data-order-decision="confirmed"') &&
+         operationsSource.includes('data-order-decision="cancelled"') &&
+         operationsSource.includes('rpc/admin_set_order_pre_shipment_status'),
+    name + ": Admin queue is missing the secure order confirm/cancel flow");
+  assert(checkoutSource.includes("You do not need to confirm again.") &&
+         checkoutSource.includes("optional"),
+    name + ": checkout success does not explain the optional WhatsApp follow-up / store confirmation");
+  assert(!accountSource.includes("window.__SCK_IS_ADMIN === true") &&
+         accountSource.includes("accountRenderSequence") &&
+         accountSource.includes("maskAccountIdentity"),
+    name + ": Account role verification still trusts a cached Admin flag or displays unmasked identity");
+  assert(prefsSource.includes("speechSynthesis") &&
+         prefsSource.includes("sckPrefLanguage") &&
+         prefsSource.includes("sckPrefTheme") &&
+         prefsSource.includes("sckPrefTextSize"),
+    name + ": Account language, theme, text size or read-aloud source is missing");
+  assert(orderSource.includes("आपको दोबारा कन्फर्म करने की जरूरत नहीं है") &&
+         orderSource.includes("awaitingStore"),
+    name + ": customer order timeline is missing the store-pending explanation");
+
   const qaCsv = Buffer.from([
     "name,category,price,old_price,description,image_url,stock",
     '"QA CSV Speaker",Electronics,249,399,"portable, wireless",,8'
@@ -211,6 +305,12 @@ async function inspectPage(page, name) {
     name + ": Google, mobile OTP, email login or same-account identity-link controls are missing");
   assert(report.checkoutExperience, name + ": secure checkout experience did not load");
   assert(report.productCards > 0, name + ": no real product cards rendered");
+  assert(report.homeExperience.picksVisible &&
+         report.homeExperience.featuredProducts >= 1 &&
+         report.homeExperience.serviceStrip &&
+         report.homeExperience.serviceCards === 3 &&
+         !report.homeExperience.legacyWhatsAppOrderClaim,
+    name + ": Home page does not show the available catalogue and accurate service information");
   assert(report.legacyControls.oldFilterToolbar === false &&
          report.legacyControls.oldFilterButton === false &&
          report.legacyControls.oldSort === false &&
