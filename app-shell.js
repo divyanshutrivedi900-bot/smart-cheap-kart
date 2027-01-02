@@ -64,6 +64,8 @@
     if (adminPanel && !document.body.classList.contains("sck-route-admin")) adminPanel.style.display = "none";
     isAdmin = false;
     window.__SCK_IS_ADMIN = false;
+    window.SCK_ADMIN_MEMBERSHIP = false;
+    window.SCK_ADMIN_SECURE = false;
 
     if (!session) {
       if(window.SCK_CUSTOMER_MODE)document.documentElement.classList.remove("sck-customer-authenticated");

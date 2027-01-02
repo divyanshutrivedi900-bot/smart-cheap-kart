@@ -469,6 +469,8 @@
       ++roleCheckSequence;
       isAdmin = false;
       window.__SCK_IS_ADMIN = false;
+      window.SCK_ADMIN_MEMBERSHIP = false;
+      window.SCK_ADMIN_SECURE = false;
       $("sckAcGreeting").textContent = "Welcome";
       $("sckAcEmail").textContent = "Login to your account";
       $("sckAcSignedInEmail").textContent = "";

@@ -15,7 +15,8 @@
   };
   const headers = (s) => ({
     apikey: KEY,
-    Authorization: "Bearer " + s.access_token
+    Authorization: "Bearer " + s.access_token,
+    ...(window.sckAdminDeviceHeaders ? window.sckAdminDeviceHeaders(s.access_token) : {})
   });
   async function message(response) {
     const raw = await response.text();
