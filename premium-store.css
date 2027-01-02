@@ -84,3 +84,17 @@ body{background:var(--page);color:var(--ink);font-family:Inter,system-ui,-apple-
   .bar>.btn{padding:7px 8px;font-size:11px}
   #sckSort select{max-width:122px}
 }
+
+
+/* Admin dashboard: keep order details readable on narrow screens. */
+#adminOrders .adminItem{align-items:flex-start;gap:12px}
+#adminOrders .adminItem>span:first-child{min-width:0;overflow-wrap:anywhere}
+#adminOrders .adminItem>span:last-child{display:block;flex:0 0 150px;min-width:150px;white-space:normal}
+#adminOrders .adminItem>span:last-child select{width:100%;min-width:0}
+#adminOrders .adminItem .field{margin:8px 0 0}
+#sckOpsPanel .ops-card p{overflow-wrap:anywhere}
+@media(max-width:600px){
+  #adminOrders .adminItem{display:flex;flex-direction:column;align-items:stretch;gap:8px}
+  #adminOrders .adminItem>span:first-child,#adminOrders .adminItem>span:last-child{display:block;width:100%;min-width:0;flex:1 1 auto;text-align:left!important}
+  #adminOrders .adminItem>span:last-child select{width:100%}
+}
