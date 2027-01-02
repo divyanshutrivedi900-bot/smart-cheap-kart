@@ -52,7 +52,9 @@
   let isAdmin = false;
   window.__SCK_IS_ADMIN = false;
   let accountSyncRun = 0;
+  let customerBootstrapSettled = false;
   async function syncAccountUI() {
+    if(window.SCK_CUSTOMER_MODE&&!customerBootstrapSettled){try{await window.sckCustomerSessionReady}catch(_){}customerBootstrapSettled=true;}
     const run = ++accountSyncRun;
     const session = getSession();
     const adminButton = $("adminHeaderBtn");
@@ -64,6 +66,7 @@
     window.__SCK_IS_ADMIN = false;
 
     if (!session) {
+      if(window.SCK_CUSTOMER_MODE)document.documentElement.classList.remove("sck-customer-authenticated");
       if (accountButton) accountButton.textContent = "Login / Account";
       updateAccountSummary(null, false);
       updateBottomAccount(null);
@@ -72,6 +75,11 @@
         window.sckNavigate?.("account");
       }
       document.dispatchEvent(new CustomEvent("sck:role-updated", {detail:{isAdmin:false}}));
+      if(window.SCK_CUSTOMER_MODE){
+        window.sckNavigate?.("account");
+        if(window.SCK_CUSTOMER_ADMIN_BLOCKED)window.setTimeout(()=>window.authMessage?.("Admin account ko customer link par login nahi kar sakte. Store management ke liye apne private Admin link ka use karein."),0);
+        else if(window.SCK_CUSTOMER_ROLE_CHECK_FAILED)window.setTimeout(()=>window.authMessage?.("Existing session verify nahi hua. Customer account se dobara login karein."),0);
+      }
       return;
     }
 
@@ -103,22 +111,32 @@
       return;
     }
 
-    try {
-      const rows = await window.authRequest(
-        "/rest/v1/admin_users?user_id=eq." + encodeURIComponent(session.user.id) + "&select=user_id",
-        null, "GET", session.access_token
-      );
-      isAdmin = Array.isArray(rows) && rows.some((row) => String(row.user_id) === String(session.user.id));
-    } catch (_) {
-      isAdmin = false;
+    if(window.SCK_CUSTOMER_MODE&&window.SCK_CUSTOMER_STARTUP_USER_ID===String(session.user.id))isAdmin=false;
+    else{try{
+      const rows=await window.authRequest("/rest/v1/admin_users?user_id=eq."+encodeURIComponent(session.user.id)+"&select=user_id",null,"GET",session.access_token);
+      isAdmin=Array.isArray(rows)&&rows.some(row=>String(row.user_id)===String(session.user.id));
+    }catch(_){isAdmin=false;}}
+    if(run!==accountSyncRun)return;
+    if(window.SCK_CUSTOMER_MODE&&isAdmin){
+      try{await window.sckSupabase?.auth?.signOut({scope:"local"})}catch(_){}
+      try{localStorage.removeItem("sck_auth_session")}catch(_){}
+      isAdmin=false;window.SCK_CUSTOMER_ADMIN_BLOCKED=true;document.documentElement.classList.remove("sck-customer-authenticated");
+      updateAccountSummary(null,false);updateBottomAccount(null);
+      if(adminButton){adminButton.style.display="none";adminButton.setAttribute("aria-hidden","true");}
+      if(accountButton)accountButton.textContent="Login / Account";
+      document.dispatchEvent(new CustomEvent("sck:session-cleared",{detail:{message:"Admin account is not available from the customer link."}}));
+      window.sckNavigate?.("account");
+      window.setTimeout(()=>window.authMessage?.("Admin account customer link par allowed nahi hai. Apne private Admin link ka use karein."),0);
+      return;
     }
-    if (run !== accountSyncRun) return;
+    if(window.SCK_CUSTOMER_MODE)document.documentElement.classList.add("sck-customer-authenticated");
     window.__SCK_IS_ADMIN = isAdmin;
     document.dispatchEvent(new CustomEvent("sck:role-updated", {detail:{isAdmin}}));
-    if (adminButton) { adminButton.style.display = isAdmin ? "" : "none"; adminButton.setAttribute("aria-hidden", isAdmin ? "false" : "true"); }
-    updateAccountSummary(session, isAdmin);
+    if(adminButton){const showAdmin=isAdmin&&!window.SCK_CUSTOMER_MODE;adminButton.style.display=showAdmin?"":"none";adminButton.setAttribute("aria-hidden",showAdmin?"false":"true");}
+    updateAccountSummary(session,isAdmin&&!window.SCK_CUSTOMER_MODE);
     updateBottomAccount(session);
-    if (!isAdmin && document.body.classList.contains("sck-route-admin")) {
+    if(window.SCK_CUSTOMER_MODE&&document.body.classList.contains("sck-route-account"))window.sckNavigate?.("home");
+    if((!isAdmin||window.SCK_CUSTOMER_MODE)&&document.body.classList.contains("sck-route-admin")){
       if (adminPanel) adminPanel.style.display = "none";
       window.sckNavigate?.("account");
     }

@@ -54,10 +54,8 @@ async function inspectPage(page, name) {
   let response = null;
   let navigationError = null;
   try {
-    response = await page.goto(base + "?live_qa=" + runId, {
-      waitUntil: "commit",
-      timeout: 45000
-    });
+    const adminTestUrl=new URL(base);adminTestUrl.searchParams.set("mode","admin");adminTestUrl.searchParams.set("live_qa",runId);
+    response=await page.goto(adminTestUrl.toString(),{waitUntil:"commit",timeout:45000});
   } catch (error) {
     navigationError = error.message;
   }
@@ -888,6 +886,40 @@ async function inspectPage(page, name) {
   return output;
 }
 
+async function inspectCustomerMode(browser,name,seedAdminSession){
+ const page=await browser.newPage({viewport:{width:390,height:844},deviceScaleFactor:2,isMobile:true,hasTouch:true});
+ const errors=[];page.on("pageerror",error=>errors.push(error.stack||error.message));
+ const adminId="00000000-0000-4000-8000-000000000123";
+ if(seedAdminSession){
+  await page.route("**/auth/v1/user*",r=>r.fulfill({status:200,contentType:"application/json",body:JSON.stringify({id:adminId,aud:"authenticated",role:"authenticated",email:"qa-admin@example.invalid",app_metadata:{provider:"email",providers:["email"]},user_metadata:{},identities:[]})}));
+  await page.route("**/rest/v1/admin_users*",r=>r.fulfill({status:200,contentType:"application/json",body:JSON.stringify([{user_id:adminId}])}));
+  await page.route("**/auth/v1/logout*",r=>r.fulfill({status:204,body:""}));
+  const warm=new URL(base);warm.searchParams.set("mode","admin");warm.searchParams.set("warm",runId);
+  await page.goto(warm.toString(),{waitUntil:"domcontentloaded",timeout:45000});
+  await page.evaluate(userId=>{
+   const enc=v=>btoa(unescape(encodeURIComponent(JSON.stringify(v)))).replaceAll("=","").replaceAll("+","-").replaceAll("/","_");
+   const h=enc({alg:"HS256",typ:"JWT"}),p=enc({sub:userId,role:"authenticated",aud:"authenticated",exp:Math.floor(Date.now()/1000)+3600,email:"qa-admin@example.invalid"});
+   localStorage.setItem("sck_auth_session",JSON.stringify({access_token:h+"."+p+".qa-signature",refresh_token:"qa-only-refresh-token",token_type:"bearer",expires_in:3600,expires_at:Math.floor(Date.now()/1000)+3600,user:{id:userId,aud:"authenticated",role:"authenticated",email:"qa-admin@example.invalid",app_metadata:{provider:"email",providers:["email"]},user_metadata:{},identities:[]}}));
+  },adminId);
+ }
+ const u=new URL(base);u.searchParams.set("mode","customer");u.searchParams.set("customer_qa",runId+"-"+name);
+ const response=await page.goto(u.toString(),{waitUntil:"domcontentloaded",timeout:45000});
+ await page.waitForFunction(()=>window.SCK_CUSTOMER_MODE===true&&document.body?.dataset?.sckPage==="account"&&Boolean(document.querySelector("#sckAcAuth")),null,{timeout:20000});
+ await page.waitForTimeout(250);
+ const probe=await page.evaluate(()=>({mode:window.SCK_CUSTOMER_MODE===true,route:document.body.dataset.sckPage||"",login: Boolean(document.querySelector("#sckAcAuth")&&!document.querySelector("#sckAcAuth").hidden&&getComputedStyle(document.querySelector("#accountPanel")).display!=="none"),homeHidden:getComputedStyle(document.querySelector(".hero")).display==="none",catalogHidden:getComputedStyle(document.querySelector("#catalog")).display==="none",adminButtonHidden:getComputedStyle(document.querySelector("#adminHeaderBtn")).display==="none",adminPanelHidden:getComputedStyle(document.querySelector("#adminPanel")).display==="none",adminCardHidden:Boolean(document.querySelector("#sckAcAdmin")?.hidden),storedSession:localStorage.getItem("sck_auth_session")!==null,tabs:[...document.querySelectorAll("#sckMainBottomBar button")].filter(x=>getComputedStyle(x).display!=="none").map(x=>x.dataset.tab)}));
+ assert(response?.ok()&&probe.mode&&probe.route==="account"&&probe.login&&probe.homeHidden&&probe.catalogHidden&&probe.adminButtonHidden&&probe.adminPanelHidden&&probe.adminCardHidden&&probe.tabs.length===1&&probe.tabs[0]==="account",name+": customer gate failed: "+JSON.stringify(probe));
+ if(seedAdminSession)assert(!probe.storedSession&&await page.evaluate(()=>window.SCK_CUSTOMER_ADMIN_BLOCKED===true),name+": stored Admin session was not cleared: "+JSON.stringify(probe));
+ else assert(!probe.storedSession,name+": fresh browser unexpectedly had a session");
+ await page.evaluate(()=>{window.sckNavigate?.("admin");window.sckNavigate?.("offers");window.sckNavigate?.("cart")});
+ await page.waitForTimeout(150);
+ const route=await page.evaluate(()=>document.body.dataset.sckPage||"");
+ assert(route==="account",name+": unauthenticated customer navigated past login gate: "+route);
+ await page.screenshot({path:path.join(artifactDir,name+"-customer-login-gate.png"),fullPage:true,animations:"disabled"});
+ fs.writeFileSync(path.join(artifactDir,name+"-customer-gate-report.json"),JSON.stringify({name,url:page.url(),probe,route,errors},null,2));
+ assert(errors.length===0,name+": customer-mode JS errors: "+errors.join(" | "));
+ await page.close();
+}
+
 (async () => {
   const browser = await chromium.launch({ headless: true, args: ["--no-sandbox"] });
   let failures = [];
@@ -906,6 +938,10 @@ async function inspectPage(page, name) {
       failures.push("desktop: " + error.stack);
       await desktop.screenshot({ path: path.join(artifactDir, "desktop-failure.png"), fullPage: true }).catch(() => {});
     }
+    try {
+      await inspectCustomerMode(browser,"customer-fresh-visitor",false);
+      await inspectCustomerMode(browser,"customer-blocks-existing-admin",true);
+    } catch(error) { failures.push("customer-mode: " + error.stack); }
   } finally {
     await browser.close();
   }

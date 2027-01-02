@@ -3,7 +3,7 @@
 <title>Smart Cheap Kart | Smart Shopping, Better Savings</title>
 <meta name="description" content="Smart Cheap Kart पर उपलब्ध electronics और shopping products देखें। Product details, stock availability और Cash on Delivery checkout का अनुभव लें।">
 <meta name="application-name" content="Smart Cheap Kart">
-<meta name="sck-build-marker" content="sck-2027-01-02-home-dedup-16">
+<meta name="sck-build-marker" content="sck-2027-01-02-customer-gate-17">
 <meta name="theme-color" content="#171b35">
 <meta name="color-scheme" content="light">
 <link rel="canonical" href="https://divyanshutrivedi900-bot.github.io/smart-cheap-kart/">
@@ -40,7 +40,26 @@
 @keyframes sckSplashLoad{from{transform:scaleX(0)}to{transform:scaleX(1)}}
 @media(prefers-reduced-motion:reduce){#sckSplash .sck-splash-brand,#sckSplash .sck-splash-brand>i:after{animation:none}}
 </style>
-</head><body>
+<script id="sckCustomerModeInit">
+window.SCK_CUSTOMER_MODE = new URLSearchParams(location.search).get("mode") !== "admin";
+if (window.SCK_CUSTOMER_MODE) document.documentElement.classList.add("sck-customer-mode");
+</script>
+<style id="sckCustomerGateStyles">
+html.sck-customer-mode #adminHeaderBtn,html.sck-customer-mode #adminPanel,html.sck-customer-mode #sckAcAdmin{display:none!important}
+html.sck-customer-mode:not(.sck-customer-authenticated) .hero,
+html.sck-customer-mode:not(.sck-customer-authenticated) .trustbar,
+html.sck-customer-mode:not(.sck-customer-authenticated) #sckCategoryRail,
+html.sck-customer-mode:not(.sck-customer-authenticated) #sckHomeDiscovery,
+html.sck-customer-mode:not(.sck-customer-authenticated) #catalog,
+html.sck-customer-mode:not(.sck-customer-authenticated) footer.foot,
+html.sck-customer-mode:not(.sck-customer-authenticated) .search,
+html.sck-customer-mode:not(.sck-customer-authenticated) .bar>button.btn.dark,
+html.sck-customer-mode:not(.sck-customer-authenticated) #cartPanel,
+html.sck-customer-mode:not(.sck-customer-authenticated) #adminPanel{display:none!important}
+html.sck-customer-mode:not(.sck-customer-authenticated) #accountPanel{display:block!important}
+html.sck-customer-mode:not(.sck-customer-authenticated) #sckMainBottomBar button:not([data-tab="account"]){display:none!important}
+html.sck-customer-mode:not(.sck-customer-authenticated) #sckMainBottomBar{grid-template-columns:1fr!important}
+</style></head><body>
 <div id="sckSplash" role="status" aria-label="Smart Cheap Kart is loading">
   <div class="sck-splash-brand">
     <div class="sck-splash-mark" aria-hidden="true">SCK</div>
@@ -74,7 +93,7 @@ function addCart(id){cart[id]=(cart[id]||0)+1;updateCart()}
 function changeQty(id,n){cart[id]+=n;if(cart[id]<=0)delete cart[id];updateCart()}
 function updateCart(){let es=Object.entries(cart);let count=es.reduce((s,[id,n])=>s+n,0);document.getElementById("cartCount").textContent=count;document.getElementById("statCart").textContent=count;document.getElementById("cartItems").innerHTML=es.map(([id,n])=>{let p=products.find(x=>x.id==id);return p?`<div class="cartline"><span>${p.emoji} ${esc(p.name)}<br><b>₹${p.price*n}</b></span><span class="qty"><button onclick="changeQty('${id}',-1)">−</button> ${n} <button onclick="changeQty('${id}',1)">+</button></span></div>`:""}).join("")||"<p>Your cart is empty.</p>";let total=es.reduce((s,[id,n])=>s+(products.find(p=>p.id==id)?.price||0)*n,0);document.getElementById("cartTotal").textContent="Total: ₹"+total}
 function toggleCart(){let e=document.getElementById("cartPanel");e.style.display=e.style.display==="block"?"none":"block";updateCart()}
-async function toggleAdmin(){const e=document.getElementById("adminPanel");if(e.style.display==="block"){e.style.display="none";return}const s=JSON.parse(localStorage.getItem("sck_auth_session")||"null");if(!s?.access_token||!s?.user?.id){toggleAccount();authMessage("Admin access ke liye pehle apne registered email se Login karein.");return}try{const rows=await authRequest("/rest/v1/admin_users?user_id=eq."+encodeURIComponent(s.user.id)+"&select=user_id",null,"GET",s.access_token);if(!Array.isArray(rows)||!rows.length){alert("Access denied: yeh account Admin list mein nahi hai.");return}authSession=s;e.style.display="block";await loadAdminOrders();renderAdmin();e.scrollIntoView({behavior:"smooth",block:"start"})}catch(err){alert("Admin verification failed: "+err.message)}}
+async function toggleAdmin(){if(window.SCK_CUSTOMER_MODE){authMessage("Customer link par Admin access band hai. Store manage karne ke liye apne private Admin link ka use karein.");return}const e=document.getElementById("adminPanel");if(e.style.display==="block"){e.style.display="none";return}const s=JSON.parse(localStorage.getItem("sck_auth_session")||"null");if(!s?.access_token||!s?.user?.id){toggleAccount();authMessage("Admin access ke liye pehle apne registered email se Login karein.");return}try{const rows=await authRequest("/rest/v1/admin_users?user_id=eq."+encodeURIComponent(s.user.id)+"&select=user_id",null,"GET",s.access_token);if(!Array.isArray(rows)||!rows.length){alert("Access denied: yeh account Admin list mein nahi hai.");return}authSession=s;e.style.display="block";await loadAdminOrders();renderAdmin();e.scrollIntoView({behavior:"smooth",block:"start"})}catch(err){alert("Admin verification failed: "+err.message)}}
 async function addProduct(){
   const name=document.getElementById("pname")?.value.trim()||"";
   const price=Number(document.getElementById("pprice")?.value);
@@ -191,6 +210,25 @@ const sckSupabase = sckAuthSdkReady ? window.supabase.createClient(SUPABASE_URL,
   auth:{storageKey:"sck_auth_session",persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,flowType:"pkce"}
 }) : null;
 window.sckSupabase=sckSupabase;
+window.SCK_CUSTOMER_ADMIN_BLOCKED=false;
+window.SCK_CUSTOMER_STARTUP_USER_ID="";
+window.sckCustomerSessionReady=(async()=>{
+ if(!window.SCK_CUSTOMER_MODE)return true;
+ const clearLocalSession=async()=>{try{await sckSupabase?.auth?.signOut({scope:"local"})}catch(_){}try{localStorage.removeItem("sck_auth_session")}catch(_){}};
+ if(!sckSupabase?.auth)return false;
+ try{
+  const {data,error}=await sckSupabase.auth.getSession();if(error)throw error;
+  const session=data?.session;if(!session?.access_token)return false;
+  const {data:userData,error:userError}=await sckSupabase.auth.getUser();
+  if(userError||!userData?.user?.id)throw new Error("Customer session could not be verified.");
+  const userId=String(userData.user.id);
+  const response=await fetch(SUPABASE_URL+"/rest/v1/admin_users?user_id=eq."+encodeURIComponent(userId)+"&select=user_id",{method:"GET",headers:{"apikey":SUPABASE_KEY,"Authorization":"Bearer "+session.access_token}});
+  if(!response.ok)throw new Error("Customer role verification failed.");
+  const rows=await response.json();
+  if(Array.isArray(rows)&&rows.some(row=>String(row.user_id)===userId)){await clearLocalSession();window.SCK_CUSTOMER_ADMIN_BLOCKED=true;return false;}
+  window.SCK_CUSTOMER_STARTUP_USER_ID=userId;document.documentElement.classList.add("sck-customer-authenticated");return true;
+ }catch(_){await clearLocalSession();window.SCK_CUSTOMER_ROLE_CHECK_FAILED=true;return false;}
+})();
 function authMessage(message){const e=document.getElementById("authStatus");if(e){e.textContent=String(message||"");e.style.display="block";}}
 function authErrorText(error){
   const raw=String(error?.message||error||"Request failed");
@@ -270,7 +308,8 @@ async function signUp(){
   if(!email||password.length<8){authMessage("Valid email aur kam se kam 8 characters ka password daalein.");return;}
   if(!sckSupabase){authMessage("Secure login library load nahi hui. Page refresh karke try karein.");return;}
   try{
-    const {data,error}=await sckSupabase.auth.signUp({email,password});
+    const authRedirect=new URL(location.origin+location.pathname);authRedirect.searchParams.set("mode",window.SCK_CUSTOMER_MODE?"customer":"admin");
+    const {data,error}=await sckSupabase.auth.signUp({email,password,options:{emailRedirectTo:authRedirect.toString()}});
     if(error)throw error;
     authSession=data.session||null;refreshAuthUI();
     authMessage(data.session?"Account created and login successful.":"Account request successful. Inbox mein verification email check karein, phir login karein.");
@@ -299,7 +338,8 @@ async function resetPassword(){
   if(!email){authMessage("Pehle email address daalein.");return;}
   if(!sckSupabase){authMessage("Secure login library load nahi hui. Page refresh karke try karein.");return;}
   try{
-    const {error}=await sckSupabase.auth.resetPasswordForEmail(email);
+    const authRedirect=new URL(location.origin+location.pathname);authRedirect.searchParams.set("mode",window.SCK_CUSTOMER_MODE?"customer":"admin");
+    const {error}=await sckSupabase.auth.resetPasswordForEmail(email,{redirectTo:authRedirect.toString()});
     if(error)throw error;
     authMessage("Password reset link ke liye email check karein.");
   }catch(e){authMessage("Reset error: "+authErrorText(e));}
@@ -307,7 +347,7 @@ async function resetPassword(){
 async function sckSignInWithGoogle(){
   if(!sckSupabase){authMessage("Secure login library load nahi hui. Page refresh karein.");return;}
   try{
-    const redirectTo=location.origin+location.pathname;
+    const authRedirect=new URL(location.origin+location.pathname);authRedirect.searchParams.set("mode",window.SCK_CUSTOMER_MODE?"customer":"admin");const redirectTo=authRedirect.toString();
     const {error}=await sckSupabase.auth.signInWithOAuth({provider:"google",options:{redirectTo,queryParams:{prompt:"select_account"}}});
     if(error)throw error;
   }catch(e){authMessage("Google login error: "+authErrorText(e));}
@@ -508,7 +548,7 @@ async function loadSupabaseProducts(){
 
 loadSupabaseProducts();
 </script><script src="operations-center.js?v=9" defer></script>
-<script src="product-image-upload.js?v=4" defer></script><script src="store-upgrade.js?v=2" defer></script><script src="customer-orders.js?v=4" defer></script><script src="inventory-admin.js?v=11" defer></script><script src="app-shell.js?v=6" defer></script><script src="marketplace-ui.js?v=5" defer></script><script src="account-auth-fix.js?v=4" defer></script><script src="account-console.js?v=7" defer></script><script src="account-preferences.js?v=5" defer></script><script src="site-navigation.js?v=7" defer></script><script src="shopping-ux.js?v=2" defer></script><script src="home-discovery.js?v=5" defer></script><script src="india-locales.js?v=12" defer></script><script src="product-reviews.js?v=2" defer></script><script src="catalog-experience.js?v=4" defer></script>
+<script src="product-image-upload.js?v=4" defer></script><script src="store-upgrade.js?v=2" defer></script><script src="customer-orders.js?v=4" defer></script><script src="inventory-admin.js?v=11" defer></script><script src="app-shell.js?v=7" defer></script><script src="marketplace-ui.js?v=5" defer></script><script src="account-auth-fix.js?v=4" defer></script><script src="account-console.js?v=8" defer></script><script src="account-preferences.js?v=5" defer></script><script src="site-navigation.js?v=8" defer></script><script src="shopping-ux.js?v=2" defer></script><script src="home-discovery.js?v=5" defer></script><script src="india-locales.js?v=12" defer></script><script src="product-reviews.js?v=2" defer></script><script src="catalog-experience.js?v=4" defer></script>
 <script src="checkout-experience.js?v=5" defer></script>
 <script>
 /* Fail-open only when no route is active; never force a visitor back to Home. */

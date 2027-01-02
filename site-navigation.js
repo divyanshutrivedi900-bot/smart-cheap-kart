@@ -146,6 +146,10 @@
   }
 
   function navigate(target) {
+    if(window.SCK_CUSTOMER_MODE){
+      const customerAuthenticated=document.documentElement.classList.contains("sck-customer-authenticated");
+      if(target==="admin"||(!customerAuthenticated&&target!=="account"))target="account";
+    }
     mountPages();
     const map = {
       home: "sckViewHome",
@@ -164,7 +168,8 @@
       page.classList.toggle("is-active", active);
       page.setAttribute("aria-hidden", active ? "false" : "true");
     });
-    currentPage = target;
+    currentPage=target;
+    document.body.dataset.sckPage=target;
     document.body.classList.remove("sck-route-home","sck-route-account","sck-route-cart","sck-route-admin","sck-route-support","sck-route-orders","sck-route-wishlist","sck-route-offers");
     const routeClass = target === "categories" ? "home" : target;
     document.body.classList.add("sck-route-" + routeClass);
@@ -378,12 +383,13 @@
     });
   }
 
-  function init() {
+  async function init() {
+    if(window.SCK_CUSTOMER_MODE){try{await window.sckCustomerSessionReady}catch(_){}}
     installStyles();
     mountPages();
     buildBottomNavigation();
     wireLegacyControls();
-    navigate("home");
+    navigate(window.SCK_CUSTOMER_MODE&&!document.documentElement.classList.contains("sck-customer-authenticated")?"account":"home");
     syncMobileLayoutMetrics();
 
     const catalog = $("catalog");

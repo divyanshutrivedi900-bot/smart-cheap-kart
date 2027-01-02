@@ -263,7 +263,8 @@
   }
 
   async function verifyAdmin(session) {
-    const checkId = ++roleCheckSequence;
+    if(window.SCK_CUSTOMER_MODE)return false;
+    const checkId=++roleCheckSequence;
     const userId = String(session?.user?.id || "");
     isAdmin = false;
     window.__SCK_IS_ADMIN = false;
@@ -451,8 +452,9 @@
   }
 
   async function renderAccount() {
-    const renderId = ++accountRenderSequence;
-    const session = getSession();
+    if(window.SCK_CUSTOMER_MODE){try{await window.sckCustomerSessionReady}catch(_){}}
+    const renderId=++accountRenderSequence;
+    const session=getSession();
     const loggedIn = Boolean(session);
     $("sckAcAuth").hidden = loggedIn;
     $("sckAcMember").hidden = !loggedIn;
