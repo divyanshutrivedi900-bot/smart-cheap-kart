@@ -13,6 +13,7 @@ function assert(condition, message) {
 }
 
 async function inspectPage(page, name) {
+  assertionFailures = [];
   const pageErrors = [];
   const consoleErrors = [];
   const assetFailures = [];
@@ -52,7 +53,7 @@ async function inspectPage(page, name) {
     name + ": robots.txt missing or does not advertise sitemap");
   assert(sitemapResponse.ok() && sitemapText.includes("https://divyanshutrivedi900-bot.github.io/smart-cheap-kart/"),
     name + ": sitemap.xml missing or does not contain the storefront URL");
-  assert(faviconResponse.ok() && /<svg[\\s>]/i.test(await faviconResponse.text()),
+  assert(faviconResponse.ok() && /<svg[\s>]/i.test(await faviconResponse.text()),
     name + ": branded SVG favicon failed to load");
   assert(missingPageResponse.status() === 404 && missingPageText.includes("यह पेज नहीं मिला"),
     name + ": branded 404 page did not return the expected not-found response");
@@ -62,7 +63,6 @@ async function inspectPage(page, name) {
     window.sckProductsLoadState === "error", null, { timeout: 60000 });
   await page.waitForTimeout(1800);
 
-  assertionFailures = [];
   const campaignProbe = await page.evaluate(async () => {
     const now = new Date().toISOString();
     const url = "https://lxuvisuylgtxnhplwjgc.supabase.co/rest/v1/campaigns?select=id&is_enabled=eq.true&starts_at=lte." +
