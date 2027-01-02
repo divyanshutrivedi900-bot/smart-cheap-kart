@@ -470,7 +470,7 @@ async function inspectPage(page, name) {
         replacePhotoButtons: $$("#adminProducts [data-edit-image]").length,
         photoStatusRows: $$("#adminProducts [data-photo-status]").length,
         legacyImagePromptButtons: $$('#adminProducts button[onclick*="editImageUrl"]').length,
-        demoOrderLabels: [...document.querySelectorAll("body *")].filter(el => el.children.length === 0 && /Demo orders|Recent demo orders/i.test(el.textContent || "")).length
+        demoOrderLabels: [...document.querySelectorAll("body *")].filter(el => !["SCRIPT","STYLE","NOSCRIPT"].includes(el.tagName) && el.children.length === 0 && el.getClientRects().length > 0 && /Demo orders|Recent demo orders/i.test((el.textContent || "").trim())).length
       },
       fakeBrandPlaceholder: cards.some(card =>
         [...card.querySelectorAll("small")].some(el => /SMART CHEAP KART/i.test(el.textContent))
