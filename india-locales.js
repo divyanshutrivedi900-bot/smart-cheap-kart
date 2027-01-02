@@ -78,7 +78,7 @@
     $$("#sckMainBottomBar button[data-tab], #sckMarketBottomBar button[data-tab]").forEach(button=>{const label=$("small",button);if(label&&nav[button.dataset.tab])setNodeText(label,nav[button.dataset.tab])});
     set("#sckHomePicks .sck-home-eyebrow",t.eyebrow);set("#sckHomePicks h2",t.products);set("#sckHomePicks p",t.homeDesc);set("#sckHomePicks [data-home-catalog]",t.seeAll);
     const coming=$("#sckHomeComing");if(coming){set("#sckHomeComing strong",t.coming);const span=$("span:last-child",coming);if(span){const textNode=[...span.childNodes].find(n=>n.nodeType===3);if(textNode&&textNode.textContent.trim()!==t.comingDesc)textNode.textContent=t.comingDesc}}
-    const service=$("#sckHomeServiceStrip");if(service){const rows=[[t.cod,t.codDesc],[t.secure,t.secureDesc],[t.tracking,t.trackingDesc]];$("article",service).forEach((card,i)=>{if(rows[i]){set("b",rows[i][0],card);set("small",rows[i][1],card)}})}
+    const service=$("#sckHomeServiceStrip");if(service){const rows=[[t.cod,t.codDesc],[t.secure,t.secureDesc],[t.tracking,t.trackingDesc]];$$("article",service).forEach((card,i)=>{if(rows[i]){set("b",rows[i][0],card);set("small",rows[i][1],card)}})}
     $$(".sck-home-product-actions [data-action='add']").forEach(node=>{if(node.textContent!==t.add)node.textContent=t.add});
     $$(".sck-home-product-actions [data-action='view']").forEach(node=>{if(node.textContent!==t.view)node.textContent=t.view});
     $$(".sck-home-stock").forEach(node=>{if(node.textContent!==t.stock)node.textContent=t.stock});
@@ -97,7 +97,7 @@
     set("#sckAcDeleteAccountLink",deletion.action);set("#sckAcDeletionSafety",deletion.safety);
     const checkoutText=checkoutCopy[lang]||checkoutCopy.hi;
     set("#sckCheckoutTitle",checkoutText.title);
-    const checkoutHeadings=$("#sckCheckoutFormView h3");
+    const checkoutHeadings=$$("#sckCheckoutFormView h3");
     if(checkoutHeadings[0])set("#sckCheckoutFormView h3:first-of-type",checkoutText.details);
     if(checkoutHeadings[1])setNodeText(checkoutHeadings[1],checkoutText.summary);
     setLabel("#sckCheckoutName",checkoutText.name);setLabel("#sckCheckoutPhone",checkoutText.phone);
